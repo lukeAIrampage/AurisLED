@@ -161,7 +161,7 @@ final class ZoneCards extends View {
                 int layer = c.saveLayer(hr, null);
                 gr.set(r.left - hg, r.top - hg, r.right + hg, r.bottom + hg + 3 * d);
                 haze.setShader(grad);
-                haze.setAlpha((int) (255 * (0.26f + 0.19f * pulse)));
+                haze.setAlpha((int) (255 * (0.18f + 0.27f * pulse)));
                 c.drawRoundRect(gr, rad + hg, rad + hg, haze);
                 c.drawRect(hr, grain);
                 c.restoreToCount(layer);
@@ -170,7 +170,7 @@ final class ZoneCards extends View {
                 float grow = 1 * d + pulse * 1.5f * d;
                 gr.set(r.left - grow, r.top - grow, r.right + grow, r.bottom + grow + 1 * d);
                 glow.setShader(grad);
-                glow.setAlpha((int) (255 * (0.45f + 0.3f * pulse)));
+                glow.setAlpha((int) (255 * (0.32f + 0.43f * pulse)));
                 c.drawRoundRect(gr, rad + grow, rad + grow, glow);
 
                 base.setColor(0xFF080B11);
@@ -184,11 +184,11 @@ final class ZoneCards extends View {
                 clip.addRoundRect(r, rad, rad, Path.Direction.CW);
                 c.clipPath(clip);
                 inner.setShader(grad);
-                inner.setAlpha((int) (255 * (0.45f + 0.22f * pulse)));
+                inner.setAlpha((int) (255 * (0.32f + 0.35f * pulse)));
                 inner.setStrokeWidth(14 * d);
                 inner.setMaskFilter(innerSoft);
                 c.drawRoundRect(r, rad, rad, inner);
-                inner.setAlpha(190);
+                inner.setAlpha((int) (133 + 57 * pulse));
                 inner.setStrokeWidth(5 * d);
                 inner.setMaskFilter(innerHot);
                 c.drawRoundRect(r, rad, rad, inner);
