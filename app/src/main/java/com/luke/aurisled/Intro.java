@@ -212,7 +212,13 @@ final class Intro {
     private void afterGlide() {
         if (done) return;
         carView.setAlpha(1f);
-        removeLayer();
+        // let the real car draw underneath first, then remove the moving copy on top
+        h.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                removeLayer();
+            }
+        }, 120);
 
         PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
         // roof dissolves to glass
