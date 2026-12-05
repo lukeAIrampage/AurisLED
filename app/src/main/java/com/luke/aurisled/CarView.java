@@ -69,6 +69,7 @@ final class CarView extends View {
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private float scale = 1, ox = 0, oy = 0;
+    private Bitmap carSized; // photo pre-shrunk to screen size, so thin lines stay smooth
 
     CarView(Context c) {
         super(c);
@@ -113,6 +114,24 @@ final class CarView extends View {
         scale = Math.min(w / VB_W, h / VB_H);
         ox = (w - VB_W * scale) / 2f;
         oy = (h - VB_H * scale) / 2f;
+        carSized = shrink(car, Math.round(IMG_W * scale), Math.round(IMG_H * scale));
+    }
+
+    /** High-quality downscale: halve step by step, then a final resize. One big jump looks jagged. */
+    private static Bitmap shrink(Bitmap src, int w, int h) {
+        if (src == null || w <= 0 || h <= 0) return src;
+        Bitmap b = src;
+        while (b.getWidth() / 2 >= w && b.getHeight() / 2 >= h) {
+            Bitmap half = Bitmap.createScaledBitmap(b, b.getWidth() / 2, b.getHeight() / 2, true);
+            if (b != src) b.recycle();
+            b = half;
+        }
+        if (b.getWidth() != w || b.getHeight() != h) {
+            Bitmap fin = Bitmap.createScaledBitmap(b, w, h, true);
+            if (b != src) b.recycle();
+            b = fin;
+        }
+        return b;
     }
 
     @Override
@@ -123,9 +142,10 @@ final class CarView extends View {
 
         r.set(30, 10, IMG_W - 30, IMG_H - 10);
         c.drawOval(r, shadow);
-        if (car != null) {
+        Bitmap pic = carSized != null ? carSized : car;
+        if (pic != null) {
             r.set(0, 0, IMG_W, IMG_H);
-            c.drawBitmap(car, null, r, bmp);
+            c.drawBitmap(pic, null, r, bmp);
         }
 
         if (zones != null) {
