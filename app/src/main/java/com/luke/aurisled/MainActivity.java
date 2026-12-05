@@ -42,6 +42,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private FavoritesBar favBar;
     private TextView status;
     private GradientDrawable statusDot;
+    private FrameLayout root;
+    private LinearLayout head, right;
+    private Intro intro;
+    private static boolean introPlayed = false; // once per app start (cold start)
 
     @Override
     protected void onCreate(Bundle b) {
@@ -65,6 +69,19 @@ public class MainActivity extends Activity implements BleLed.Listener {
         for (Zone z : zones) engine.init(z);
         buildUi();
         refreshAll();
+
+        // lock the car to the same size it has in the intro video's last frame
+        root.post(new Runnable() {
+            @Override
+            public void run() {
+                carView.setCarHeightPx(Intro.carHeight(root));
+            }
+        });
+        if (!introPlayed) {
+            introPlayed = true;
+            intro = new Intro(this, root, carView, new View[]{backdrop, head, cards, right});
+            intro.start();
+        }
     }
 
     // ------------------------------------------------------------------ UI
@@ -77,7 +94,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
 
     private void buildUi() {
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
         backdrop = new Backdrop(this);
         root.addView(backdrop, new FrameLayout.LayoutParams(MATCH, MATCH));
 
@@ -95,7 +113,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         left.setClipToPadding(false);
         row.addView(left, new LinearLayout.LayoutParams(0, MATCH, 0.40f));
 
-        LinearLayout head = new LinearLayout(this);
+        head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(4), 0, dp(4), 0);
@@ -161,7 +179,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         left.addView(cards, clp);
 
         // ---- right: wheel + favorites | brightness
-        LinearLayout right = new LinearLayout(this);
+        right = new LinearLayout(this);
         right.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, MATCH, 0.60f);
         rlp.leftMargin = dp(14);
@@ -468,6 +486,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
     @Override
     protected void onStop() {
+        if (intro != null) {
+            intro.finish();
+            intro = null;
+        }
         // Let go of the lights so the phone app can still connect when we're not on screen.
         engine.stop();
         ble.stop();

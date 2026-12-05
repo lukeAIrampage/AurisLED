@@ -66,6 +66,7 @@ final class CarView extends View {
 
     private final Bitmap car;
     private final Paint bmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint roofPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint haze = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -75,6 +76,11 @@ final class CarView extends View {
     private final RectF r = new RectF();
     private float scale = 1, ox = 0, oy = 0;
     private Bitmap carSized; // photo pre-shrunk to screen size, so thin lines stay smooth
+    private final Bitmap carClosed;
+    private Bitmap carClosedSized;
+    private float roof = 0f;                     // closed-roof overlay (intro), 0..1
+    private final float[] level = {1f, 1f, 1f};  // per light part (intro), 0..1
+    private float fixedCarH = -1f;               // car height in px, locked to the intro video
 
     CarView(Context c) {
         super(c);
@@ -82,6 +88,7 @@ final class CarView extends View {
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inScaled = false;
         car = BitmapFactory.decodeResource(getResources(), R.drawable.car, o);
+        carClosed = BitmapFactory.decodeResource(getResources(), R.drawable.car_closed, o);
 
         shadow.setColor(0x99000000);
         shadow.setMaskFilter(new BlurMaskFilter(48, BlurMaskFilter.Blur.NORMAL));
@@ -129,14 +136,44 @@ final class CarView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        scale = Math.min(w / VB_W, h / VB_H) * 0.88f; // a little air around the car
+        layoutCar(w, h);
+    }
+
+    private void layoutCar(int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        scale = fixedCarH > 0 ? fixedCarH / IMG_H : Math.min(w / VB_W, h / VB_H) * 0.88f;
         ox = (w - VB_W * scale) / 2f;
         oy = (h - VB_H * scale) / 2f;
-        carSized = shrink(car, Math.round(IMG_W * scale), Math.round(IMG_H * scale));
+        int bw = Math.round(IMG_W * scale), bh = Math.round(IMG_H * scale);
+        carSized = shrink(car, bw, bh);
+        carClosedSized = shrink(carClosed, bw, bh);
+        invalidate();
+    }
+
+    /** Lock the car to an exact on-screen height (matches the intro video's last frame). */
+    void setCarHeightPx(float h) {
+        fixedCarH = h;
+        layoutCar(getWidth(), getHeight());
+    }
+
+    /** Where the car photo sits, in this view's coordinates. */
+    void getCarRect(RectF out) {
+        float left = ox - VB_X * scale, top = oy - VB_Y * scale;
+        out.set(left, top, left + IMG_W * scale, top + IMG_H * scale);
+    }
+
+    void setRoof(float a) {
+        roof = a;
+        invalidate();
+    }
+
+    void setPartLevel(int part, float v) {
+        level[part] = v;
+        invalidate();
     }
 
     /** High-quality downscale: halve step by step, then a final resize. One big jump looks jagged. */
-    private static Bitmap shrink(Bitmap src, int w, int h) {
+    static Bitmap shrink(Bitmap src, int w, int h) {
         if (src == null || w <= 0 || h <= 0) return src;
         Bitmap b = src;
         while (b.getWidth() / 2 >= w && b.getHeight() / 2 >= h) {
@@ -168,12 +205,14 @@ final class CarView extends View {
 
         if (zones != null) {
             for (Zone z : zones) {
-                int col = lit(z);
-                haze.setColor(col);
-                haze.setAlpha(190);
-                glow.setColor(col);
-                soft.setColor(col);
+                int zc = lit(z);
                 for (int part : z.parts) {
+                    if (level[part] <= 0.004f) continue;
+                    int col = dim(zc, level[part]);
+                    haze.setColor(col);
+                    haze.setAlpha(190);
+                    glow.setColor(col);
+                    soft.setColor(col);
                     for (float[] s : GLOW[part]) {
                         shape(c, s, haze, true);
                         shape(c, s, glow, false);
@@ -182,11 +221,22 @@ final class CarView extends View {
                         shape(c, s, soft, false);
                         core.setColor(col);
                         shape(c, s, core, false);
-                        core.setColor(0x66FFFFFF);
+                        core.setColor(((int) (0x66 * level[part]) << 24) | 0xFFFFFF);
                         shape(c, s, core, false);
                     }
                 }
             }
+        }
+        // closed roof on top (only during the intro)
+        if (roof > 0.004f) {
+            Bitmap rp = carClosedSized != null ? carClosedSized : carClosed;
+            if (rp != null) {
+                r.set(0, 0, IMG_W, IMG_H);
+                roofPaint.setAlpha((int) (255 * roof));
+                c.drawBitmap(rp, null, r, roofPaint);
+            }
+        }
+        if (zones != null) {
             drawRing(c, selected, fade);
             drawRing(c, prevSel, 1f - fade);
         }
@@ -194,6 +244,7 @@ final class CarView extends View {
     }
 
     private void drawRing(Canvas c, int zi, float alpha) {
+        alpha *= (1f - roof); // no selection outline while the roof is still closed (intro)
         if (zi < 0 || zi >= zones.size() || alpha <= 0.004f) return;
         ring.setAlpha((int) (255 * alpha));
         for (int part : zones.get(zi).parts) {
@@ -215,6 +266,10 @@ final class CarView extends View {
             r.set(s[1] - g, s[2] - g, s[1] + s[3] + g, s[2] + s[4] + g);
             c.drawRoundRect(r, s[5] + g, s[5] + g, paint);
         }
+    }
+
+    private static int dim(int c, float k) {
+        return Color.rgb((int) (((c >> 16) & 0xFF) * k), (int) (((c >> 8) & 0xFF) * k), (int) ((c & 0xFF) * k));
     }
 
     /** Zone color at its brightness, never fully dark so it stays visible. */
