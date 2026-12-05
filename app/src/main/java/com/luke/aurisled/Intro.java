@@ -19,6 +19,9 @@ import android.view.View;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.TextView;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -68,19 +71,13 @@ final class Intro {
         for (View v : ui) v.setAlpha(0f);
         carView.setAlpha(0f);
         carView.setRoof(1f);
-        carView.setShadow(0f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 0f);
 
         layer = new FrameLayout(ctx);
         layer.setBackgroundColor(0xFF000000);
-        layer.setClickable(true);
-        layer.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish(); // tap = skip
-            }
-        });
+        layer.setClickable(true); // swallow touches during the intro (only the button skips)
         root.addView(layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        addSkipButton();
 
         root.post(new Runnable() {
             @Override
@@ -235,13 +232,6 @@ final class Intro {
                 carView.setRoof(1f - v);
             }
         });
-        // the car's shadow builds up gently (the gliding copy had none)
-        animate(1400, 0, soft, new Setter() {
-            @Override
-            public void set(float v) {
-                carView.setShadow(v);
-            }
-        });
         // strips light up: dash, doors, feet
         lightUp(CarView.PART_DASH, 730, soft);
         lightUp(CarView.PART_DOORS, 980, soft);
@@ -290,6 +280,72 @@ final class Intro {
         anims.add(va);
     }
 
+    private float dp(float v) {
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics());
+    }
+
+    private void addSkipButton() {
+        TextView b = new TextView(ctx);
+        b.setText("Pomiń  ›");
+        b.setTextColor(0xCCFFFFFF);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        b.setTypeface(Fonts.medium(ctx));
+        int ph = Math.round(dp(18)), pv = Math.round(dp(8));
+        b.setPadding(ph, pv, ph - Math.round(dp(2)), pv);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(20));
+        bg.setColor(0x14FFFFFF);
+        bg.setStroke(Math.round(dp(1)), 0x26FFFFFF);
+        b.setBackground(bg);
+        b.setAlpha(0f);
+        b.animate().alpha(1f).setStartDelay(600).setDuration(600).start();
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                skip();
+            }
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM | android.view.Gravity.END);
+        lp.rightMargin = Math.round(dp(18));
+        lp.bottomMargin = Math.round(dp(16));
+        layer.addView(b, lp);
+    }
+
+    /** Skip button: the intro fades out, then the app fades straight in. */
+    private void skip() {
+        if (done || layer == null) {
+            finish();
+            return;
+        }
+        done = true;
+        h.removeCallbacksAndMessages(null);
+        for (Animator a : anims) a.cancel();
+        anims.clear();
+        if (player != null) {
+            try {
+                player.pause();
+            } catch (Exception ignored) {
+            }
+        }
+        layer.animate().alpha(0f).setDuration(400).withEndAction(new Runnable() {
+            @Override
+            public void run() {
+                removeLayer();
+                carView.setRoof(0f);
+                for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
+                PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
+                carView.animate().alpha(1f).setDuration(600).setInterpolator(soft).start();
+                long[] delays = {0, 120, 240, 360};
+                long[] durations = {1400, 700, 700, 700};
+                for (int i = 0; i < ui.length; i++) {
+                    int k = Math.min(i, delays.length - 1);
+                    ui[i].animate().alpha(1f).setStartDelay(delays[k]).setDuration(durations[k]).setInterpolator(soft).start();
+                }
+            }
+        }).start();
+    }
+
     /** Skip / clean up: jump straight to the final state. */
     void finish() {
         done = true;
@@ -303,7 +359,6 @@ final class Intro {
         }
         carView.setAlpha(1f);
         carView.setRoof(0f);
-        carView.setShadow(1f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }
