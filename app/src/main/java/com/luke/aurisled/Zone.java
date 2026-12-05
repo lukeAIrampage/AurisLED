@@ -8,6 +8,13 @@ final class Zone {
     int color = 0xFFFFFF;
     int brightness = 100;
 
+    static final int FEET = 0x10, DASH = 0x40;
+
+    static Zone byCode(java.util.List<Zone> zones, int code) {
+        for (Zone z : zones) if (z.code == code) return z;
+        return zones.get(0);
+    }
+
     Zone(String name, int code, int... parts) {
         this.name = name;
         this.code = code;

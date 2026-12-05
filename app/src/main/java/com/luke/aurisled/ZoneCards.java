@@ -52,7 +52,7 @@ final class ZoneCards extends View {
         sub.setColor(0xA0FFFFFF);
         sub.setTextSize(12 * d);
         sub.setTypeface(Fonts.regular(c));
-        glow.setMaskFilter(new BlurMaskFilter(22 * d, BlurMaskFilter.Blur.NORMAL));
+        glow.setMaskFilter(new BlurMaskFilter(11 * d, BlurMaskFilter.Blur.NORMAL));
         base.setColor(0xFF14181E);
         rim.setStyle(Paint.Style.STROKE);
         inner.setStyle(Paint.Style.STROKE);
@@ -134,7 +134,7 @@ final class ZoneCards extends View {
                 // neon look: outer halo all around, dark inside, glow along the inner edge, bright thin rim
                 LinearGradient grad = new LinearGradient(r.left, 0, r.right, 0,
                         0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP);
-                float grow = 3 * d + pulse * 4 * d;
+                float grow = 1 * d + pulse * 2 * d;
                 gr.set(r.left - grow, r.top - grow, r.right + grow, r.bottom + grow + 2 * d);
                 glow.setShader(grad);
                 glow.setAlpha((int) (255 * (0.6f + 0.4f * pulse)));
@@ -188,14 +188,15 @@ final class ZoneCards extends View {
             // dot + value
             float dy = r.bottom - 14 * d, dr = 5 * d, dx = tx + dr;
             // dot: top half = dash + doors, bottom half = feet (front of the car at the top)
-            int feet = zones.get(0).color, dash = zones.get(zones.size() - 1).color;
+            int feet = Zone.byCode(zones, Zone.FEET).color, dash = Zone.byCode(zones, Zone.DASH).color;
+            int code = idx >= 0 ? zones.get(idx).code : 0;
             int topCol, botCol;
             String label;
             if (idx < 0) {
                 topCol = dash;
                 botCol = feet;
                 label = "Wszystko";
-            } else if (idx == 0) {
+            } else if (code == Zone.FEET) {
                 topCol = -1;
                 botCol = feet;
                 label = zones.get(idx).brightness + "%";

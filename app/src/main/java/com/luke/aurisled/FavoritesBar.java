@@ -118,8 +118,8 @@ final class FavoritesBar extends View {
                     c.drawCircle(cx, cy, rad, fill);
                 } else {
                     // top half = dash + doors, bottom half = feet (like the car: front at the top)
-                    int top = f.colorFor(zones.get(zones.size() - 1).code);
-                    int bottom = f.colorFor(zones.get(0).code);
+                    int top = f.colorFor(Zone.DASH);
+                    int bottom = f.colorFor(Zone.FEET);
                     fill.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
                     c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180, 180, true, fill);
                     fill.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
