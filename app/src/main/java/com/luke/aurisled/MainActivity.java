@@ -28,7 +28,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     };
 
     private final List<Zone> zones = new ArrayList<>();
-    private final List<Integer> favorites = new ArrayList<>();
+    private final List<Favorite> favorites = new ArrayList<>();
     private int selected = -1; // -1 = all
 
     private SharedPreferences prefs;
@@ -178,18 +178,18 @@ public class MainActivity extends Activity implements BleLed.Listener {
         col.addView(wheel, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         favBar = new FavoritesBar(this);
+        favBar.setZones(zones);
         favBar.setColors(favorites);
         favBar.setListener(new FavoritesBar.Listener() {
             @Override
-            public void onPick(int rgb) {
-                wheel.setColor(rgb);
-                applyColor(rgb, true);
+            public void onPick(Favorite f) {
+                applyFavorite(f);
             }
 
             @Override
             public void onAdd() {
                 if (favorites.size() >= FavoritesBar.MAX) return;
-                favorites.add(currentZone().color);
+                favorites.add(captureFavorite());
                 saveFavorites();
                 favBar.invalidate();
                 toast("Zapisano w ulubionych");
@@ -238,7 +238,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         replace.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                favorites.set(slot, currentZone().color);
+                favorites.set(slot, captureFavorite());
                 saveFavorites();
                 favBar.invalidate();
                 pw.dismiss();
@@ -346,29 +346,69 @@ public class MainActivity extends Activity implements BleLed.Listener {
         refreshLive();
     }
 
-    private void loadFavorites() {
-        favorites.clear();
-        String s = prefs.getString("favs", null);
-        if (s == null) {
-            for (int c : DEFAULT_FAVORITES) favorites.add(c);
+    /** What "+" / "replace" saves: one zone → that zone's color (N / D); all zones → one color or a scene. */
+    private Favorite captureFavorite() {
+        if (selected >= 0) {
+            Zone z = zones.get(selected);
+            return Favorite.zone(z.code, z.color);
+        }
+        boolean same = true;
+        for (Zone z : zones) if (z.color != zones.get(0).color) same = false;
+        if (same) return Favorite.generic(zones.get(0).color);
+        int[] codes = new int[zones.size()], cols = new int[zones.size()];
+        for (int i = 0; i < zones.size(); i++) {
+            codes[i] = zones.get(i).code;
+            cols[i] = zones.get(i).color;
+        }
+        return Favorite.scene(codes, cols);
+    }
+
+    private void applyFavorite(Favorite f) {
+        if (f.type == Favorite.GENERIC) {
+            wheel.setColor(f.color());
+            applyColor(f.color(), true);
             return;
         }
-        for (String part : s.split(",")) {
-            if (part.isEmpty()) continue;
-            try {
-                favorites.add(Integer.parseInt(part));
-            } catch (NumberFormatException ignored) {
+        SharedPreferences.Editor ed = prefs.edit();
+        for (Zone z : zones) {
+            int col = f.colorFor(z.code);
+            if (col < 0) continue;
+            z.color = col;
+            ble.send("c" + z.code, Led.color(col, z.code));
+            ed.putInt("c_" + z.code, col);
+        }
+        ed.apply();
+        refreshAll();
+    }
+
+    private void loadFavorites() {
+        favorites.clear();
+        String s = prefs.getString("favs2", null);
+        if (s == null) {
+            String old = prefs.getString("favs", null);
+            if (old != null) {
+                for (String part : old.split(",")) {
+                    Favorite f = part.isEmpty() ? null : Favorite.decode(part);
+                    if (f != null) favorites.add(f);
+                }
+            } else {
+                for (int c : DEFAULT_FAVORITES) favorites.add(Favorite.generic(c));
             }
+            return;
+        }
+        for (String part : s.split("\\|")) {
+            Favorite f = part.isEmpty() ? null : Favorite.decode(part);
+            if (f != null) favorites.add(f);
         }
     }
 
     private void saveFavorites() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < favorites.size(); i++) {
-            if (i > 0) sb.append(',');
-            sb.append(favorites.get(i));
+            if (i > 0) sb.append('|');
+            sb.append(favorites.get(i).encode());
         }
-        prefs.edit().putString("favs", sb.toString()).apply();
+        prefs.edit().putString("favs2", sb.toString()).apply();
     }
 
     // ------------------------------------------------------- bluetooth + perms

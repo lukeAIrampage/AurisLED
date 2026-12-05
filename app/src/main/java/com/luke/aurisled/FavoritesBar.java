@@ -23,7 +23,7 @@ final class FavoritesBar extends View {
     static final int MAX = 9;
 
     interface Listener {
-        void onPick(int rgb);
+        void onPick(Favorite f);
 
         void onAdd();
 
@@ -31,7 +31,9 @@ final class FavoritesBar extends View {
     }
 
     private Listener listener;
-    private List<Integer> colors;
+    private List<Favorite> colors;
+    private List<Zone> zones;
+    private final Paint letter = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint tray = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trayBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -59,13 +61,21 @@ final class FavoritesBar extends View {
         plus.setStrokeCap(Paint.Cap.ROUND);
         plus.setColor(0xB0FFFFFF);
         fill.setShadowLayer(5 * d, 0, 3 * d, 0x80000000);
+        letter.setTextAlign(Paint.Align.CENTER);
+        letter.setTextSize(15 * d);
+        letter.setTypeface(Fonts.semibold(c));
     }
 
     void setListener(Listener l) {
         listener = l;
     }
 
-    void setColors(List<Integer> c) {
+    void setZones(List<Zone> z) {
+        zones = z;
+        invalidate();
+    }
+
+    void setColors(List<Favorite> c) {
         colors = c;
         invalidate();
     }
@@ -102,13 +112,30 @@ final class FavoritesBar extends View {
                 c.drawLine(cx - 7 * d, cy, cx + 7 * d, cy, plus);
                 c.drawLine(cx, cy - 7 * d, cx, cy + 7 * d, plus);
             } else {
-                fill.setColor(0xFF000000 | colors.get(i));
-                c.drawCircle(cx, cy, rad, fill);
+                Favorite f = colors.get(i);
+                if (f.type == Favorite.SCENE && zones != null && zones.size() > 1) {
+                    int a = f.colorFor(zones.get(0).code), b = f.colorFor(zones.get(zones.size() - 1).code);
+                    fill.setColor(0xFF000000 | (a < 0 ? f.color() : a));
+                    c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 90, 180, true, fill);
+                    fill.setColor(0xFF000000 | (b < 0 ? f.color() : b));
+                    c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 270, 180, true, fill);
+                } else {
+                    fill.setColor(0xFF000000 | f.color());
+                    c.drawCircle(cx, cy, rad, fill);
+                }
                 shine.setShader(new RadialGradient(cx - rad * 0.3f, cy - rad * 0.4f, rad * 0.9f,
                         0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
                 c.drawCircle(cx, cy, rad, shine);
                 ring.setColor(0x30FFFFFF);
                 c.drawCircle(cx, cy, rad - d, ring);
+                if (f.type == Favorite.ZONE && zones != null) {
+                    String l = "";
+                    for (Zone z : zones) if (z.code == f.codes[0]) l = z.name.substring(0, 1).toUpperCase();
+                    int col = f.color();
+                    int lum = (int) (0.3 * ((col >> 16) & 0xFF) + 0.59 * ((col >> 8) & 0xFF) + 0.11 * (col & 0xFF));
+                    letter.setColor(lum > 150 ? 0xE6101317 : 0xF2FFFFFF);
+                    c.drawText(l, cx, cy + 5.5f * d, letter);
+                }
             }
         }
     }
