@@ -324,11 +324,20 @@ public class MainActivity extends Activity implements BleLed.Listener {
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
     }
 
+    /**
+     * The controller jumps back to 100 % brightness on every color command,
+     * so the zone's own brightness is always sent right after the color.
+     */
+    private void sendColor(Zone z) {
+        ble.send("c" + z.code, Led.color(z.color, z.code));
+        ble.send("b" + z.code, Led.brightness(z.brightness, z.code));
+    }
+
     private void applyColor(int rgb, boolean done) {
         SharedPreferences.Editor ed = done ? prefs.edit() : null;
         for (Zone z : targets()) {
             z.color = rgb;
-            ble.send("c" + z.code, Led.color(rgb, z.code));
+            sendColor(z);
             if (ed != null) ed.putInt("c_" + z.code, rgb);
         }
         if (ed != null) ed.apply();
@@ -374,7 +383,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             int col = f.colorFor(z.code);
             if (col < 0) continue;
             z.color = col;
-            ble.send("c" + z.code, Led.color(col, z.code));
+            sendColor(z);
             ed.putInt("c_" + z.code, col);
         }
         ed.apply();
