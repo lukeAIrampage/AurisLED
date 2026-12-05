@@ -153,8 +153,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 select(index);
             }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(68));
-        clp.topMargin = dp(6);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(84));
+        clp.leftMargin = -dp(8);  // the cards view has its own side padding for the glow
+        clp.rightMargin = -dp(8);
         left.addView(cards, clp);
 
         // ---- right: wheel + favorites | brightness
@@ -245,21 +246,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 toast("Zamieniono");
             }
         });
-        TextView delete = menuButton("Usuń", 0xFFFF8A8A);
-        delete.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                favorites.remove(slot);
-                saveFavorites();
-                favBar.invalidate();
-                pw.dismiss();
-                toast("Usunięto");
-            }
-        });
         box.addView(replace);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(WRAP, WRAP);
-        dl.leftMargin = dp(6);
-        box.addView(delete, dl);
 
         box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int[] loc = new int[2];
@@ -399,12 +386,20 @@ public class MainActivity extends Activity implements BleLed.Listener {
             } else {
                 for (int c : DEFAULT_FAVORITES) favorites.add(Favorite.generic(c));
             }
+            fitFavorites();
             return;
         }
         for (String part : s.split("\\|")) {
             Favorite f = part.isEmpty() ? null : Favorite.decode(part);
             if (f != null) favorites.add(f);
         }
+        fitFavorites();
+    }
+
+    /** Always exactly 8 favorite slots: trim extras, fill gaps with the built-in colors. */
+    private void fitFavorites() {
+        while (favorites.size() > FavoritesBar.MAX) favorites.remove(favorites.size() - 1);
+        for (int i = favorites.size(); i < FavoritesBar.MAX; i++) favorites.add(Favorite.generic(DEFAULT_FAVORITES[i]));
     }
 
     private void saveFavorites() {

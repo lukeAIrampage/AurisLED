@@ -20,7 +20,7 @@ import java.util.List;
  */
 final class FavoritesBar extends View {
 
-    static final int MAX = 9;
+    static final int MAX = 8;
 
     interface Listener {
         void onPick(Favorite f);
@@ -80,13 +80,13 @@ final class FavoritesBar extends View {
         invalidate();
     }
 
+    // Fixed set of favorite slots; hold one to overwrite it with the current color.
     private int slots() {
-        if (colors == null) return 0;
-        return colors.size() < MAX ? colors.size() + 1 : colors.size();
+        return colors == null ? 0 : colors.size();
     }
 
     private boolean isAdd(int slot) {
-        return colors != null && slot == colors.size() && colors.size() < MAX;
+        return false;
     }
 
     private float slotW() {

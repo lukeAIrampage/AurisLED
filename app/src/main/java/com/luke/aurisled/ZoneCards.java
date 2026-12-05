@@ -1,6 +1,8 @@
 package com.luke.aurisled;
 
 import android.content.Context;
+import android.animation.ValueAnimator;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -8,6 +10,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
 
 import java.util.List;
 
@@ -28,6 +31,11 @@ final class ZoneCards extends View {
     private final Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
+    private final RectF gr = new RectF();
+    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float pulse = 0f;
+    private ValueAnimator pulser;
 
     ZoneCards(Context c) {
         super(c);
@@ -40,6 +48,8 @@ final class ZoneCards extends View {
         sub.setColor(0xA0FFFFFF);
         sub.setTextSize(12 * d);
         sub.setTypeface(Fonts.regular(c));
+        glow.setMaskFilter(new BlurMaskFilter(16 * d, BlurMaskFilter.Blur.NORMAL));
+        base.setColor(0xFF14181E);
     }
 
     void setZones(List<Zone> z) {
@@ -60,9 +70,38 @@ final class ZoneCards extends View {
         return zones == null ? 0 : zones.size() + 1;
     }
 
+    // room around the cards so the glow isn't cut off
+    private float padX() { return 8 * d; }
+    private float padTop() { return 4 * d; }
+    private float padBottom() { return 14 * d; }
+
     private float cardW() {
         float gap = 8 * d;
-        return (getWidth() - gap * (count() - 1)) / count();
+        return (getWidth() - 2 * padX() - gap * (count() - 1)) / count();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        pulser = ValueAnimator.ofFloat(0f, 1f);
+        pulser.setDuration(1600);
+        pulser.setRepeatMode(ValueAnimator.REVERSE);
+        pulser.setRepeatCount(ValueAnimator.INFINITE);
+        pulser.setInterpolator(new AccelerateDecelerateInterpolator());
+        pulser.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                pulse = (float) a.getAnimatedValue();
+                invalidate();
+            }
+        });
+        pulser.start();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (pulser != null) pulser.cancel();
+        super.onDetachedFromWindow();
     }
 
     private static int argb(int rgb, float a) {
@@ -78,26 +117,29 @@ final class ZoneCards extends View {
             boolean on = idx == selected;
             int c1 = idx >= 0 ? zones.get(idx).color : zones.get(0).color;
             int c2 = idx >= 0 ? zones.get(idx).color : zones.get(zones.size() - 1).color;
-            float x = i * (w + gap);
-            float top = on ? 0 : lift;
-            r.set(x + d, top + d, x + w - d, getHeight() - lift + top - d);
+            float x = padX() + i * (w + gap);
+            float top = padTop() + (on ? 0 : lift);
+            r.set(x, top, x + w, getHeight() - padBottom() - lift + (on ? 0 : lift));
 
             if (on) {
+                // soft glow breathing from under the card, in the zone's color(s)
+                float grow = 2 * d + pulse * 3 * d;
+                gr.set(r.left - grow, r.top + 6 * d, r.right + grow, r.bottom + 6 * d + grow);
+                glow.setShader(new LinearGradient(gr.left, 0, gr.right, 0,
+                        0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP));
+                glow.setAlpha((int) (255 * (0.45f + 0.4f * pulse)));
+                c.drawRoundRect(gr, rad, rad, glow);
                 bg.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
-                        new int[]{argb(c1, .55f), argb(c2, .35f), 0xFF14181E}, new float[]{0f, .7f, 1f}, Shader.TileMode.CLAMP));
-                bg.setShadowLayer(12 * d, 0, 5 * d, argb(c1, .6f));
+                        new int[]{argb(c1, .5f), argb(c2, .32f), 0xFF14181E}, new float[]{0f, .7f, 1f}, Shader.TileMode.CLAMP));
             } else {
                 bg.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
                         new int[]{argb(c1, .14f), 0xFF14181E}, new float[]{0f, .7f}, Shader.TileMode.CLAMP));
-                bg.clearShadowLayer();
             }
-            // solid base under the translucent gradient
-            Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
-            base.setColor(0xFF14181E);
+            bg.clearShadowLayer();
             c.drawRoundRect(r, rad, rad, base);
             c.drawRoundRect(r, rad, rad, bg);
-            stroke.setStrokeWidth(on ? 2 * d : 1 * d);
-            stroke.setColor(on ? 0xFFFFFFFF : 0x10FFFFFF);
+            stroke.setStrokeWidth(d);
+            stroke.setColor(on ? 0x24FFFFFF : 0x10FFFFFF);
             c.drawRoundRect(r, rad, rad, stroke);
 
             // title (wraps to two lines if needed)
@@ -147,7 +189,7 @@ final class ZoneCards extends View {
         if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
         if (e.getAction() != MotionEvent.ACTION_UP || count() == 0) return false;
         float w = cardW(), gap = 8 * d;
-        int i = (int) (e.getX() / (w + gap));
+        int i = (int) ((e.getX() - padX()) / (w + gap));
         if (i < 0 || i >= count()) return true;
         if (listener != null) listener.onSelect(i < zones.size() ? i : -1);
         return true;
