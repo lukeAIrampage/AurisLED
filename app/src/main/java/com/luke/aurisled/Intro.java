@@ -178,12 +178,10 @@ final class Intro {
         lp.leftMargin = x0;
         lp.topMargin = y0;
         layer.addView(still, lp);
-        h.post(new Runnable() {
-            @Override
-            public void run() {
-                if (video != null) video.setVisibility(View.INVISIBLE);
-            }
-        });
+        // hold the video's last frame and crossfade into the real car first
+        still.setAlpha(0f);
+        still.animate().alpha(1f).setDuration(350).setInterpolator(new PathInterpolator(0.4f, 0f, 0.6f, 1f)).start();
+        final long hold = 380;
 
         // target: where CarView draws the car, in root coordinates
         RectF t = new RectF();
@@ -193,20 +191,28 @@ final class Intro {
         root.getLocationInWindow(b);
         float tx = a[0] - b[0] + t.left, ty = a[1] - b[1] + t.top;
 
-        PathInterpolator glide = new PathInterpolator(0.65f, 0f, 0.35f, 1f);
-        still.animate().translationX(tx - x0).translationY(ty - y0).setDuration(1000).setInterpolator(glide).start();
-        ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
-        bg.setDuration(900);
-        bg.setInterpolator(glide);
-        bg.start();
-        anims.add(bg);
+        final float dx = tx - x0, dy = ty - y0;
+        h.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (done || layer == null) return;
+                if (video != null) video.setVisibility(View.INVISIBLE);
+                PathInterpolator glide = new PathInterpolator(0.65f, 0f, 0.35f, 1f);
+                still.animate().translationX(dx).translationY(dy).setDuration(1000).setInterpolator(glide).start();
+                ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
+                bg.setDuration(900);
+                bg.setInterpolator(glide);
+                bg.start();
+                anims.add(bg);
+            }
+        }, hold);
 
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 afterGlide();
             }
-        }, 1020);
+        }, hold + 1020);
     }
 
     private void afterGlide() {
