@@ -372,9 +372,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
             ed.putInt("c_" + z.code, col);
         }
         ed.apply();
+        // favourites: the knob lands at once (the LEDs do the fading)
         Zone z = currentZone();
-        wheel.animateTo(z.color);
-        slider.animateTo(z.brightness, z.color);
+        wheel.setColor(z.color);
+        slider.setTint(z.color);
         carView.invalidate();
         cards.invalidate();
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
