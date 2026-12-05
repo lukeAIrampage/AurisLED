@@ -38,6 +38,10 @@ final class BleLed {
     static final int OFF = 0, SEARCHING = 1, CONNECTING = 2, READY = 3;
 
     private static final String DEVICE_NAME = "HRS-MBLEM";
+    /** Address of the user's controller, read from the radio log. Used if scanning finds nothing. */
+    private static final String KNOWN_ADDRESS = "BE:16:2C:00:08:25";
+    private final java.util.HashSet<String> seen = new java.util.HashSet<>();
+    private boolean directTried;
     private static final UUID SERVICE = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb");
     private static final UUID WRITE = UUID.fromString("0000fff3-0000-1000-8000-00805f9b34fb");
     private static final long SEND_INTERVAL_MS = 35;
@@ -161,6 +165,7 @@ final class BleLed {
             scheduleRetry(2000);
             return;
         }
+        seen.clear();
         setState(SEARCHING, "Szukam świateł…");
         ScanSettings settings = new ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -178,7 +183,18 @@ final class BleLed {
         @Override
         public void run() {
             stopScan();
-            setState(SEARCHING, "Nie widzę świateł – ponawiam…");
+            if (!directTried) {
+                // Scanning found nothing: try the known address directly.
+                directTried = true;
+                String addr = prefs.getString("addr", KNOWN_ADDRESS);
+                try {
+                    connect(adapter.getRemoteDevice(addr));
+                    return;
+                } catch (Exception ignored) {
+                }
+            }
+            directTried = false;
+            setState(SEARCHING, "Nie widzę świateł (" + seen.size() + " urz.) – ponawiam…");
             scheduleRetry(2000);
         }
     };
@@ -206,7 +222,11 @@ final class BleLed {
                 }
             }
             String saved = prefs.getString("addr", null);
-            boolean match = DEVICE_NAME.equals(name) || (saved != null && saved.equals(d.getAddress()));
+            String addr = d.getAddress();
+            if (seen.add(addr) && scanning) setState(SEARCHING, "Szukam świateł… (widzę " + seen.size() + " urz.)");
+            boolean match = (name != null && (DEVICE_NAME.equals(name) || name.contains("MBLEM")))
+                    || KNOWN_ADDRESS.equalsIgnoreCase(addr)
+                    || (saved != null && saved.equals(addr));
             if (!match) return;
             h.post(new Runnable() {
                 @Override
@@ -283,6 +303,7 @@ final class BleLed {
                     ch = c;
                     h.removeCallbacks(connectTimeout);
                     prefs.edit().putString("addr", g.getDevice().getAddress()).apply();
+                    directTried = false;
                     setState(READY, "Połączono");
                 }
             });
