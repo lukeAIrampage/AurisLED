@@ -42,6 +42,7 @@ final class ZoneCards extends View {
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clip = new Path();
+    private BlurMaskFilter innerSoft, innerHot;
     private final Paint haze = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint grain = new Paint();
     private final RectF hr = new RectF();
@@ -61,7 +62,7 @@ final class ZoneCards extends View {
         sub.setTypeface(Fonts.regular(c));
         glow.setMaskFilter(new BlurMaskFilter(6 * d, BlurMaskFilter.Blur.NORMAL));
         base.setColor(0xFF14181E);
-        haze.setMaskFilter(new BlurMaskFilter(14 * d, BlurMaskFilter.Blur.NORMAL));
+        haze.setMaskFilter(new BlurMaskFilter(9 * d, BlurMaskFilter.Blur.NORMAL));
         // film-grain mask for the outer haze
         int n = 128;
         Bitmap noise = Bitmap.createBitmap(n, n, Bitmap.Config.ALPHA_8);
@@ -76,8 +77,8 @@ final class ZoneCards extends View {
         grain.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         rim.setStyle(Paint.Style.STROKE);
         inner.setStyle(Paint.Style.STROKE);
-        inner.setStrokeWidth(12 * d);
-        inner.setMaskFilter(new BlurMaskFilter(7 * d, BlurMaskFilter.Blur.NORMAL));
+        innerSoft = new BlurMaskFilter(9 * d, BlurMaskFilter.Blur.NORMAL);
+        innerHot = new BlurMaskFilter(2.5f * d, BlurMaskFilter.Blur.NORMAL);
     }
 
     void setZones(List<Zone> z) {
@@ -99,9 +100,9 @@ final class ZoneCards extends View {
     }
 
     // room around the cards so the glow isn't cut off
-    private float padX() { return 14 * d; }
+    private float padX() { return 20 * d; }
     // same insets as the favorites tray, so both rows line up
-    static final float PAD_TOP_DP = 9, PAD_BOTTOM_DP = 9;
+    static final float PAD_TOP_DP = 16, PAD_BOTTOM_DP = 16;
     private float padTop() { return PAD_TOP_DP * d; }
     private float padBottom() { return PAD_BOTTOM_DP * d; }
 
@@ -155,8 +156,8 @@ final class ZoneCards extends View {
                 LinearGradient grad = new LinearGradient(r.left, 0, r.right, 0,
                         0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP);
                 // 1) wide, faint, grainy haze
-                float hg = 10 * d;
-                hr.set(r.left - hg - 16 * d, r.top - hg - 16 * d, r.right + hg + 16 * d, r.bottom + hg + 20 * d);
+                float hg = 6 * d;
+                hr.set(r.left - hg - 12 * d, r.top - hg - 12 * d, r.right + hg + 12 * d, r.bottom + hg + 14 * d);
                 int layer = c.saveLayer(hr, null);
                 gr.set(r.left - hg, r.top - hg, r.right + hg, r.bottom + hg + 3 * d);
                 haze.setShader(grad);
@@ -183,7 +184,13 @@ final class ZoneCards extends View {
                 clip.addRoundRect(r, rad, rad, Path.Direction.CW);
                 c.clipPath(clip);
                 inner.setShader(grad);
-                inner.setAlpha((int) (255 * (0.55f + 0.3f * pulse)));
+                inner.setAlpha((int) (255 * (0.6f + 0.3f * pulse)));
+                inner.setStrokeWidth(14 * d);
+                inner.setMaskFilter(innerSoft);
+                c.drawRoundRect(r, rad, rad, inner);
+                inner.setAlpha(255);
+                inner.setStrokeWidth(5 * d);
+                inner.setMaskFilter(innerHot);
                 c.drawRoundRect(r, rad, rad, inner);
                 c.restore();
 

@@ -80,12 +80,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(12), dp(10), dp(12), dp(12));
+        row.setPadding(dp(12), dp(10), dp(12), dp(4));
+        row.setClipChildren(false);
+        row.setClipToPadding(false);
         root.addView(row, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         // ---- left: header, car, zone cards
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
+        left.setClipChildren(false);
+        left.setClipToPadding(false);
         row.addView(left, new LinearLayout.LayoutParams(0, MATCH, 0.40f));
 
         LinearLayout head = new LinearLayout(this);
@@ -153,9 +157,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 select(index);
             }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(84));
-        clp.leftMargin = -dp(14);  // the cards view has its own side padding for the glow
-        clp.rightMargin = -dp(14);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(96));
+        clp.leftMargin = -dp(20);  // the cards view has its own side padding for the glow
+        clp.rightMargin = -dp(20);
         left.addView(cards, clp);
 
         // ---- right: wheel + favorites | brightness
@@ -201,7 +205,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 showFavMenu(slot, centerX);
             }
         });
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(84)); // same height as the zone cards row
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(96)); // same height as the zone cards row
         col.addView(favBar, flp);
 
         slider = new BrightnessSlider(this);
