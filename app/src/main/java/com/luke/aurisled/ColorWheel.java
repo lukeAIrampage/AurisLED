@@ -1,5 +1,6 @@
 package com.luke.aurisled;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -9,6 +10,7 @@ import android.graphics.Shader;
 import android.graphics.SweepGradient;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.PathInterpolator;
 
 /** Hue around the circle, white in the middle. Drag anywhere on it. */
 final class ColorWheel extends View {
@@ -27,6 +29,7 @@ final class ColorWheel extends View {
     private float cx, cy, r;
     private float hue = 0f, sat = 0f;
     private boolean dragging;
+    private ValueAnimator anim;
 
     ColorWheel(Context c) {
         super(c);
@@ -42,7 +45,31 @@ final class ColorWheel extends View {
         listener = l;
     }
 
+    /** Glide the knob to a color along the shortest way round the wheel. */
+    void animateTo(int rgb) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(0xFF000000 | rgb, hsv);
+        final float fh = hue, fs = sat, th = hsv[0], ts = hsv[1];
+        float diff = ((th - fh + 540f) % 360f) - 180f;
+        final float dh = ts < 0.02f ? 0f : diff;
+        if (anim != null) anim.cancel();
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(550);
+        anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                float t = (float) a.getAnimatedValue();
+                hue = (fh + dh * t + 360f) % 360f;
+                sat = fs + (ts - fs) * t;
+                invalidate();
+            }
+        });
+        anim.start();
+    }
+
     void setColor(int rgb) {
+        if (anim != null) anim.cancel();
         float[] hsv = new float[3];
         Color.colorToHSV(0xFF000000 | rgb, hsv);
         hue = hsv[0];
@@ -86,6 +113,7 @@ final class ColorWheel extends View {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 if (dist > r + 30 * d) return false;
+                if (anim != null) anim.cancel();
                 dragging = true;
                 update(dx, dy, dist, false);
                 return true;

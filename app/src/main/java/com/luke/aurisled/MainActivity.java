@@ -280,11 +280,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
     // --------------------------------------------------------------- state
 
     private void select(int index) {
+        if (index == selected) return;
         selected = index;
         prefs.edit().putInt("selected", selected).apply();
         Zone z = currentZone();
-        wheel.setColor(z.color);
-        refreshAll();
+        // glide instead of snapping
+        wheel.animateTo(z.color);
+        slider.animateTo(z.brightness, z.color);
+        carView.setSelected(selected);
+        cards.setSelected(selected);
+        backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
     }
 
     private Zone currentZone() {
@@ -373,7 +378,12 @@ public class MainActivity extends Activity implements BleLed.Listener {
             ed.putInt("c_" + z.code, col);
         }
         ed.apply();
-        refreshAll();
+        Zone z = currentZone();
+        wheel.animateTo(z.color);
+        slider.animateTo(z.brightness, z.color);
+        carView.invalidate();
+        cards.invalidate();
+        backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
     }
 
     private void loadFavorites() {

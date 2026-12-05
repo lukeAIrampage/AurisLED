@@ -47,6 +47,10 @@ final class ZoneCards extends View {
     private final Paint grain = new Paint();
     private final RectF hr = new RectF();
     private float pulse = 0f;
+    private float fade = 1f;          // 0..1 crossfade between previous and new selection
+    private int prevSel = -99;
+    private ValueAnimator fader;
+    private final RectF big = new RectF();
     private ValueAnimator pulser;
 
     ZoneCards(Context c) {
@@ -87,7 +91,28 @@ final class ZoneCards extends View {
     }
 
     void setSelected(int i) {
+        if (i == selected) return;
+        prevSel = selected;
         selected = i;
+        if (fader != null) fader.cancel();
+        fader = ValueAnimator.ofFloat(0f, 1f);
+        fader.setDuration(550);
+        fader.setInterpolator(new AccelerateDecelerateInterpolator());
+        fader.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                fade = (float) a.getAnimatedValue();
+                invalidate();
+            }
+        });
+        fader.start();
+    }
+
+    /** Set the selection without animation (first layout). */
+    void setSelectedNow(int i) {
+        selected = i;
+        prevSel = -99;
+        fade = 1f;
         invalidate();
     }
 
@@ -145,13 +170,25 @@ final class ZoneCards extends View {
         float w = cardW(), gap = 8 * d, rad = 16 * d, lift = 2 * d;
         for (int i = 0; i < count(); i++) {
             int idx = i < zones.size() ? i : -1;
-            boolean on = idx == selected;
             int c1 = idx >= 0 ? zones.get(idx).color : zones.get(0).color;
             int c2 = idx >= 0 ? zones.get(idx).color : zones.get(zones.size() - 1).color;
             float x = padX() + i * (w + gap);
             r.set(x, padTop(), x + w, getHeight() - padBottom());
 
-            if (on) {
+            // resting look
+                base.setColor(0xFF14181E);
+                c.drawRoundRect(r, rad, rad, base);
+                bg.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
+                        new int[]{argb(c1, .14f), 0xFF14181E}, new float[]{0f, .7f}, Shader.TileMode.CLAMP));
+                c.drawRoundRect(r, rad, rad, bg);
+                stroke.setStrokeWidth(d);
+                stroke.setColor(0x10FFFFFF);
+                c.drawRoundRect(r, rad, rad, stroke);
+            // selected (neon) look, cross-faded in/out when the selection changes
+            float amt = idx == selected ? fade : (idx == prevSel ? 1f - fade : 0f);
+            if (amt > 0.004f) {
+                big.set(r.left - 30 * d, r.top - 30 * d, r.right + 30 * d, r.bottom + 30 * d);
+                int fadeLayer = c.saveLayerAlpha(big, (int) (255 * amt));
                 // neon look: outer halo all around, dark inside, glow along the inner edge, bright thin rim
                 LinearGradient grad = new LinearGradient(r.left, 0, r.right, 0,
                         0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP);
@@ -197,15 +234,7 @@ final class ZoneCards extends View {
                 rim.setShader(grad);
                 rim.setStrokeWidth(1.6f * d);
                 c.drawRoundRect(r, rad, rad, rim);
-            } else {
-                base.setColor(0xFF14181E);
-                c.drawRoundRect(r, rad, rad, base);
-                bg.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
-                        new int[]{argb(c1, .14f), 0xFF14181E}, new float[]{0f, .7f}, Shader.TileMode.CLAMP));
-                c.drawRoundRect(r, rad, rad, bg);
-                stroke.setStrokeWidth(d);
-                stroke.setColor(0x10FFFFFF);
-                c.drawRoundRect(r, rad, rad, stroke);
+                c.restoreToCount(fadeLayer);
             }
 
             // title (wraps to two lines if needed)

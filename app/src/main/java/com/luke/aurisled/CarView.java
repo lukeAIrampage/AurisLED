@@ -1,5 +1,6 @@
 package com.luke.aurisled;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -13,6 +14,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
 
 import java.util.List;
 
@@ -57,6 +59,9 @@ final class CarView extends View {
 
     private List<Zone> zones;
     private int selected = -1;
+    private int prevSel = -99;
+    private float fade = 1f;
+    private ValueAnimator fader;
     private Listener listener;
 
     private final Bitmap car;
@@ -101,8 +106,21 @@ final class CarView extends View {
     }
 
     void setSelected(int index) {
+        if (index == selected) return;
+        prevSel = selected;
         selected = index;
-        invalidate();
+        if (fader != null) fader.cancel();
+        fader = ValueAnimator.ofFloat(0f, 1f);
+        fader.setDuration(450);
+        fader.setInterpolator(new AccelerateDecelerateInterpolator());
+        fader.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                fade = (float) a.getAnimatedValue();
+                invalidate();
+            }
+        });
+        fader.start();
     }
 
     void setListener(Listener l) {
@@ -169,16 +187,21 @@ final class CarView extends View {
                     }
                 }
             }
-            if (selected >= 0 && selected < zones.size()) {
-                for (int part : zones.get(selected).parts) {
-                    for (float[] q : RING[part]) {
-                        r.set(q[0], q[1], q[0] + q[2], q[1] + q[3]);
-                        c.drawRoundRect(r, 22, 22, ring);
-                    }
-                }
-            }
+            drawRing(c, selected, fade);
+            drawRing(c, prevSel, 1f - fade);
         }
         c.restore();
+    }
+
+    private void drawRing(Canvas c, int zi, float alpha) {
+        if (zi < 0 || zi >= zones.size() || alpha <= 0.004f) return;
+        ring.setAlpha((int) (255 * alpha));
+        for (int part : zones.get(zi).parts) {
+            for (float[] q : RING[part]) {
+                r.set(q[0], q[1], q[0] + q[2], q[1] + q[3]);
+                c.drawRoundRect(r, 22, 22, ring);
+            }
+        }
     }
 
     /** Draw an ellipse or rounded rect; "wide" inflates it for the outer haze. */

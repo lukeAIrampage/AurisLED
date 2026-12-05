@@ -1,5 +1,7 @@
 package com.luke.aurisled;
 
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
@@ -8,6 +10,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.PathInterpolator;
 
 /** Tall pill slider, filled with the zone's color, 1–100 %. */
 final class BrightnessSlider extends View {
@@ -19,6 +22,8 @@ final class BrightnessSlider extends View {
     private Listener listener;
     private int value = 100;
     private int tint = 0xFFFFFF;
+    private float shown = 100;        // value as drawn (eases toward value)
+    private ValueAnimator anim;
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -49,11 +54,40 @@ final class BrightnessSlider extends View {
     }
 
     void setValue(int v) {
+        if (anim != null && anim.isRunning()) {
+            value = Math.max(1, Math.min(100, v));
+            return; // let the running ease finish
+        }
         value = Math.max(1, Math.min(100, v));
+        shown = value;
         invalidate();
     }
 
+    /** Glide to a new level and color (used when switching zones). */
+    void animateTo(int v, int newTint) {
+        final int target = Math.max(1, Math.min(100, v));
+        final float fromV = shown;
+        final int fromC = 0xFF000000 | tint, toC = 0xFF000000 | newTint;
+        final ArgbEvaluator ev = new ArgbEvaluator();
+        if (anim != null) anim.cancel();
+        value = target;
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(550);
+        anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                float t = (float) a.getAnimatedValue();
+                shown = fromV + (target - fromV) * t;
+                tint = ((Integer) ev.evaluate(t, fromC, toC)) & 0xFFFFFF;
+                invalidate();
+            }
+        });
+        anim.start();
+    }
+
     void setTint(int rgb) {
+        if (anim != null && anim.isRunning()) return;
         tint = rgb;
         invalidate();
     }
@@ -65,7 +99,7 @@ final class BrightnessSlider extends View {
         float rad = rect.width() / 2f;
         c.drawRoundRect(rect, rad, rad, track);
 
-        float h = Math.max(rect.height() * value / 100f, rect.height() * 0.22f);
+        float h = Math.max(rect.height() * shown / 100f, rect.height() * 0.22f);
         fr.set(rect.left, rect.bottom - h, rect.right, rect.bottom);
         int solid = 0xFF000000 | tint;
         int faded = 0x8C000000 | tint;
@@ -79,8 +113,8 @@ final class BrightnessSlider extends View {
 
         int lum = (int) (0.3 * ((tint >> 16) & 0xFF) + 0.59 * ((tint >> 8) & 0xFF) + 0.11 * (tint & 0xFF));
         boolean light = lum > 150;
-        text.setColor(value > 88 && light ? 0xFF0D1014 : 0xFFFFFFFF);
-        c.drawText(value + "%", rect.centerX(), rect.top + 34 * d, text);
+        text.setColor(shown > 88 && light ? 0xFF0D1014 : 0xFFFFFFFF);
+        c.drawText(Math.round(shown) + "%", rect.centerX(), rect.top + 34 * d, text);
 
         // sun icon
         icon.setColor(light ? 0xCC0D1014 : 0xCCFFFFFF);
@@ -101,8 +135,10 @@ final class BrightnessSlider extends View {
         float frac = 1f - e.getY() / getHeight();
         int v = Math.max(1, Math.min(100, Math.round(frac * 100f)));
         boolean done = a == MotionEvent.ACTION_UP;
+        if (anim != null) anim.cancel();
         if (v != value || done) {
             value = v;
+            shown = v;
             invalidate();
             if (listener != null) listener.onBrightness(value, done);
         }
