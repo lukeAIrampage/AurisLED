@@ -154,8 +154,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
             }
         });
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(84));
-        clp.leftMargin = -dp(8);  // the cards view has its own side padding for the glow
-        clp.rightMargin = -dp(8);
+        clp.leftMargin = -dp(14);  // the cards view has its own side padding for the glow
+        clp.rightMargin = -dp(14);
         left.addView(cards, clp);
 
         // ---- right: wheel + favorites | brightness

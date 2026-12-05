@@ -2,7 +2,11 @@ package com.luke.aurisled;
 
 import android.content.Context;
 import android.animation.ValueAnimator;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.BlurMaskFilter;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Path;
@@ -38,6 +42,9 @@ final class ZoneCards extends View {
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clip = new Path();
+    private final Paint haze = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint grain = new Paint();
+    private final RectF hr = new RectF();
     private float pulse = 0f;
     private ValueAnimator pulser;
 
@@ -52,8 +59,21 @@ final class ZoneCards extends View {
         sub.setColor(0xA0FFFFFF);
         sub.setTextSize(12 * d);
         sub.setTypeface(Fonts.regular(c));
-        glow.setMaskFilter(new BlurMaskFilter(11 * d, BlurMaskFilter.Blur.NORMAL));
+        glow.setMaskFilter(new BlurMaskFilter(6 * d, BlurMaskFilter.Blur.NORMAL));
         base.setColor(0xFF14181E);
+        haze.setMaskFilter(new BlurMaskFilter(14 * d, BlurMaskFilter.Blur.NORMAL));
+        // film-grain mask for the outer haze
+        int n = 128;
+        Bitmap noise = Bitmap.createBitmap(n, n, Bitmap.Config.ALPHA_8);
+        java.util.Random rnd = new java.util.Random(7);
+        for (int y = 0; y < n; y++) {
+            for (int x = 0; x < n; x++) {
+                float v = (float) Math.pow(rnd.nextFloat(), 0.7);
+                noise.setPixel(x, y, ((int) (v * 255)) << 24);
+            }
+        }
+        grain.setShader(new BitmapShader(noise, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        grain.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         rim.setStyle(Paint.Style.STROKE);
         inner.setStyle(Paint.Style.STROKE);
         inner.setStrokeWidth(12 * d);
@@ -79,7 +99,7 @@ final class ZoneCards extends View {
     }
 
     // room around the cards so the glow isn't cut off
-    private float padX() { return 8 * d; }
+    private float padX() { return 14 * d; }
     // same insets as the favorites tray, so both rows line up
     static final float PAD_TOP_DP = 9, PAD_BOTTOM_DP = 9;
     private float padTop() { return PAD_TOP_DP * d; }
@@ -134,8 +154,20 @@ final class ZoneCards extends View {
                 // neon look: outer halo all around, dark inside, glow along the inner edge, bright thin rim
                 LinearGradient grad = new LinearGradient(r.left, 0, r.right, 0,
                         0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP);
-                float grow = 1 * d + pulse * 2 * d;
-                gr.set(r.left - grow, r.top - grow, r.right + grow, r.bottom + grow + 2 * d);
+                // 1) wide, faint, grainy haze
+                float hg = 10 * d;
+                hr.set(r.left - hg - 16 * d, r.top - hg - 16 * d, r.right + hg + 16 * d, r.bottom + hg + 20 * d);
+                int layer = c.saveLayer(hr, null);
+                gr.set(r.left - hg, r.top - hg, r.right + hg, r.bottom + hg + 3 * d);
+                haze.setShader(grad);
+                haze.setAlpha((int) (255 * (0.35f + 0.25f * pulse)));
+                c.drawRoundRect(gr, rad + hg, rad + hg, haze);
+                c.drawRect(hr, grain);
+                c.restoreToCount(layer);
+
+                // 2) tight, bright halo right at the edge
+                float grow = 1 * d + pulse * 1.5f * d;
+                gr.set(r.left - grow, r.top - grow, r.right + grow, r.bottom + grow + 1 * d);
                 glow.setShader(grad);
                 glow.setAlpha((int) (255 * (0.6f + 0.4f * pulse)));
                 c.drawRoundRect(gr, rad + grow, rad + grow, glow);
