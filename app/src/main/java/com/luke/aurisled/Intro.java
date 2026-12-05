@@ -120,7 +120,9 @@ final class Intro {
             player.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer mp) {
-                    if (!done) mp.start();
+                    if (done) return;
+                    mp.start();
+                    h.post(watchEnd);
                 }
             });
             player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
@@ -142,9 +144,28 @@ final class Intro {
         }
     }
 
+    // Hand off just before the very end: some players flash black when a video completes.
+    private boolean handedOff;
+    private final Runnable watchEnd = new Runnable() {
+        @Override
+        public void run() {
+            if (done || handedOff || player == null) return;
+            try {
+                if (player.getCurrentPosition() >= player.getDuration() - 70) {
+                    player.pause();
+                    handoff();
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+            h.postDelayed(this, 8);
+        }
+    };
+
     /** The video's last frame is replaced by the real car, which then glides into its place. */
     private void handoff() {
-        if (done) return;
+        if (done || handedOff) return;
+        handedOff = true;
         float carH = carHeight(root);
         int w = Math.round(IMG_W * carH / IMG_H), hh = Math.round(carH);
         int x0 = (root.getWidth() - w) / 2, y0 = (root.getHeight() - hh) / 2;
