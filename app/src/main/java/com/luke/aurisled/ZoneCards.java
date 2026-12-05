@@ -62,7 +62,7 @@ final class ZoneCards extends View {
         sub.setTypeface(Fonts.regular(c));
         glow.setMaskFilter(new BlurMaskFilter(6 * d, BlurMaskFilter.Blur.NORMAL));
         base.setColor(0xFF14181E);
-        haze.setMaskFilter(new BlurMaskFilter(9 * d, BlurMaskFilter.Blur.NORMAL));
+        haze.setMaskFilter(new BlurMaskFilter(7 * d, BlurMaskFilter.Blur.NORMAL));
         // film-grain mask for the outer haze
         int n = 128;
         Bitmap noise = Bitmap.createBitmap(n, n, Bitmap.Config.ALPHA_8);
@@ -156,7 +156,7 @@ final class ZoneCards extends View {
                 LinearGradient grad = new LinearGradient(r.left, 0, r.right, 0,
                         0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP);
                 // 1) wide, faint, grainy haze
-                float hg = 6 * d;
+                float hg = 4 * d;
                 hr.set(r.left - hg - 12 * d, r.top - hg - 12 * d, r.right + hg + 12 * d, r.bottom + hg + 14 * d);
                 int layer = c.saveLayer(hr, null);
                 gr.set(r.left - hg, r.top - hg, r.right + hg, r.bottom + hg + 3 * d);
@@ -196,10 +196,6 @@ final class ZoneCards extends View {
 
                 rim.setShader(grad);
                 rim.setStrokeWidth(1.6f * d);
-                c.drawRoundRect(r, rad, rad, rim);
-                rim.setShader(null);
-                rim.setColor(0x80FFFFFF);
-                rim.setStrokeWidth(0.7f * d);
                 c.drawRoundRect(r, rad, rad, rim);
             } else {
                 base.setColor(0xFF14181E);
