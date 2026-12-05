@@ -116,24 +116,24 @@ final class ZoneCards extends View {
             float dy = r.bottom - 14 * d, dr = 5 * d, dx = tx + dr;
             // dot: top half = dash + doors, bottom half = feet (front of the car at the top)
             int feet = zones.get(0).color, dash = zones.get(zones.size() - 1).color;
-            int top, bottom;
+            int topCol, botCol;
             String label;
             if (idx < 0) {
-                top = dash;
-                bottom = feet;
+                topCol = dash;
+                botCol = feet;
                 label = "Wszystko";
             } else if (idx == 0) {
-                top = -1;
-                bottom = feet;
+                topCol = -1;
+                botCol = feet;
                 label = zones.get(idx).brightness + "%";
             } else {
-                top = dash;
-                bottom = -1;
+                topCol = dash;
+                botCol = -1;
                 label = zones.get(idx).brightness + "%";
             }
-            dot.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
+            dot.setColor(topCol < 0 ? 0xFF0A0C10 : 0xFF000000 | topCol);
             c.drawArc(dx - dr, dy - dr, dx + dr, dy + dr, 180, 180, true, dot);
-            dot.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
+            dot.setColor(botCol < 0 ? 0xFF0A0C10 : 0xFF000000 | botCol);
             c.drawArc(dx - dr, dy - dr, dx + dr, dy + dr, 0, 180, true, dot);
             stroke.setStrokeWidth(d);
             stroke.setColor(0x40FFFFFF);
