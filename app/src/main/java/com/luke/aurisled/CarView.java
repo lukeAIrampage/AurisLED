@@ -79,6 +79,7 @@ final class CarView extends View {
     private final Bitmap carClosed;
     private Bitmap carClosedSized;
     private float roof = 0f;                     // closed-roof overlay (intro), 0..1
+    private float shadowLevel = 1f;              // car shadow (intro fades it in)
     private final float[] level = {1f, 1f, 1f};  // per light part (intro), 0..1
     private float fixedCarH = -1f;               // car height in px, locked to the intro video
 
@@ -162,6 +163,11 @@ final class CarView extends View {
         out.set(left, top, left + IMG_W * scale, top + IMG_H * scale);
     }
 
+    void setShadow(float a) {
+        shadowLevel = a;
+        invalidate();
+    }
+
     void setRoof(float a) {
         roof = a;
         invalidate();
@@ -195,8 +201,11 @@ final class CarView extends View {
         c.translate(ox - VB_X * scale, oy - VB_Y * scale);
         c.scale(scale, scale);
 
-        r.set(30, 10, IMG_W - 30, IMG_H - 10);
-        c.drawOval(r, shadow);
+        if (shadowLevel > 0.004f) {
+            r.set(30, 10, IMG_W - 30, IMG_H - 10);
+            shadow.setAlpha((int) (0x99 * shadowLevel));
+            c.drawOval(r, shadow);
+        }
         Bitmap pic = carSized != null ? carSized : car;
         if (pic != null) {
             r.set(0, 0, IMG_W, IMG_H);

@@ -68,6 +68,7 @@ final class Intro {
         for (View v : ui) v.setAlpha(0f);
         carView.setAlpha(0f);
         carView.setRoof(1f);
+        carView.setShadow(0f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 0f);
 
         layer = new FrameLayout(ctx);
@@ -234,25 +235,35 @@ final class Intro {
                 carView.setRoof(1f - v);
             }
         });
+        // the car's shadow builds up gently (the gliding copy had none)
+        animate(1400, 0, soft, new Setter() {
+            @Override
+            public void set(float v) {
+                carView.setShadow(v);
+            }
+        });
         // strips light up: dash, doors, feet
         lightUp(CarView.PART_DASH, 730, soft);
         lightUp(CarView.PART_DOORS, 980, soft);
         lightUp(CarView.PART_FEET, 1230, soft);
-        // UI fades in: backdrop, header, cards, right side
-        long[] delays = {480, 930, 1130, 1330};
+        // UI fades in: header, cards, right side; the coloured backdrop last and slowest,
+        // like light spilling out of the car
+        long[] delays = {1080, 930, 1130, 1330};
+        long[] durations = {1800, 800, 800, 800};
         for (int i = 0; i < ui.length; i++) {
-            ui[i].animate().alpha(1f).setDuration(800).setStartDelay(delays[Math.min(i, delays.length - 1)]).setInterpolator(soft).start();
+            int k = Math.min(i, delays.length - 1);
+            ui[i].animate().alpha(1f).setDuration(durations[k]).setStartDelay(delays[k]).setInterpolator(soft).start();
         }
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 done = true;
             }
-        }, 2400);
+        }, 3000);
     }
 
     private void lightUp(final int part, long delay, PathInterpolator ip) {
-        animate(800, delay, ip, new Setter() {
+        animate(1100, delay, ip, new Setter() {
             @Override
             public void set(float v) {
                 carView.setPartLevel(part, v);
@@ -292,6 +303,7 @@ final class Intro {
         }
         carView.setAlpha(1f);
         carView.setRoof(0f);
+        carView.setShadow(1f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }
