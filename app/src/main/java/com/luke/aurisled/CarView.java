@@ -111,7 +111,7 @@ final class CarView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
-        scale = Math.min(w / VB_W, h / VB_H);
+        scale = Math.min(w / VB_W, h / VB_H) * 0.88f; // a little air around the car
         ox = (w - VB_W * scale) / 2f;
         oy = (h - VB_H * scale) / 2f;
         carSized = shrink(car, Math.round(IMG_W * scale), Math.round(IMG_H * scale));
