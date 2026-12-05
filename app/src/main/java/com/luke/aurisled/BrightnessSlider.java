@@ -39,8 +39,7 @@ final class BrightnessSlider extends View {
         setLayerType(LAYER_TYPE_SOFTWARE, null); // for the glow
         track.setColor(0xFF12161C);
         border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(1 * d);
-        border.setColor(0x0DFFFFFF);
+        border.setStrokeWidth(2 * d);
         text.setTextAlign(Paint.Align.CENTER);
         text.setTextSize(17 * d);
         text.setTypeface(Fonts.semibold(c));
@@ -109,7 +108,11 @@ final class BrightnessSlider extends View {
         c.clipRect(rect);
         c.drawRoundRect(fr, rad, rad, fill);
         c.restore();
-        c.drawRoundRect(rect, rad, rad, border);
+        // metallic rim, brighter at the top (same as the colour wheel)
+        border.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, new int[]{0x8CFFFFFF, 0x2EFFFFFF, 0x52FFFFFF},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        fr.set(rect.left + d, rect.top + d, rect.right - d, rect.bottom - d);
+        c.drawRoundRect(fr, rad - d, rad - d, border);
 
         int lum = (int) (0.3 * ((tint >> 16) & 0xFF) + 0.59 * ((tint >> 8) & 0xFF) + 0.11 * (tint & 0xFF));
         boolean light = lum > 150;

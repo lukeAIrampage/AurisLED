@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
@@ -25,6 +26,9 @@ final class ColorWheel extends View {
     private final Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint knobFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint innerShade = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint outerLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
     private float cx, cy, r;
     private float hue = 0f, sat = 0f;
@@ -89,6 +93,15 @@ final class ColorWheel extends View {
         int[] cols = new int[13];
         for (int i = 0; i < 13; i++) cols[i] = Color.HSVToColor(new float[]{(i * 30) % 360, 1f, 1f});
         hues.setShader(new SweepGradient(cx, cy, cols, null));
+        innerShade.setShader(new RadialGradient(cx, cy, r, new int[]{0x00000000, 0x00000000, 0x2E000000},
+                new float[]{0f, 0.86f, 1f}, Shader.TileMode.CLAMP));
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(2 * d);
+        rim.setShader(new LinearGradient(0, cy - r, 0, cy + r, new int[]{0x8CFFFFFF, 0x2EFFFFFF, 0x52FFFFFF},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        outerLine.setStyle(Paint.Style.STROKE);
+        outerLine.setStrokeWidth(d);
+        outerLine.setColor(0x1AFFFFFF);
         white.setShader(new RadialGradient(cx, cy, r,
                 new int[]{0xFFFFFFFF, 0xEBFFFFFF, 0x00FFFFFF}, new float[]{0f, .15f, 1f}, Shader.TileMode.CLAMP));
     }
@@ -98,6 +111,9 @@ final class ColorWheel extends View {
         c.drawCircle(cx, cy, r + 6 * d, base);
         c.drawCircle(cx, cy, r, hues);
         c.drawCircle(cx, cy, r, white);
+        c.drawCircle(cx, cy, r, innerShade);                 // colours sit slightly recessed
+        c.drawCircle(cx, cy, r + 1 * d, rim);                // metallic rim, brighter at the top
+        c.drawCircle(cx, cy, r + 6.5f * d, outerLine);       // faint outer edge of the dark ring
         double a = Math.toRadians(hue);
         float kx = cx + (float) Math.cos(a) * sat * r;
         float ky = cy + (float) Math.sin(a) * sat * r;
