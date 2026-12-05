@@ -115,7 +115,7 @@ final class ZoneCards extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         pulser = ValueAnimator.ofFloat(0f, 1f);
-        pulser.setDuration(1600);
+        pulser.setDuration(2000);
         pulser.setRepeatMode(ValueAnimator.REVERSE);
         pulser.setRepeatCount(ValueAnimator.INFINITE);
         pulser.setInterpolator(new AccelerateDecelerateInterpolator());
