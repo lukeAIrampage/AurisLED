@@ -33,6 +33,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
     private SharedPreferences prefs;
     private BleLed ble;
+    private LightEngine engine;
     private Backdrop backdrop;
     private CarView carView;
     private ZoneCards cards;
@@ -60,6 +61,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (selected >= zones.size()) selected = -1;
 
         ble = new BleLed(this, this);
+        engine = new LightEngine(ble);
+        for (Zone z : zones) engine.init(z);
         buildUi();
         refreshAll();
     }
@@ -319,20 +322,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
     }
 
-    /**
-     * The controller jumps back to 100 % brightness on every color command,
-     * so the zone's own brightness is always sent right after the color.
-     */
-    private void sendColor(Zone z) {
-        ble.send("c" + z.code, Led.color(z.color, z.code));
-        ble.send("b" + z.code, Led.brightness(z.brightness, z.code));
-    }
-
     private void applyColor(int rgb, boolean done) {
         SharedPreferences.Editor ed = done ? prefs.edit() : null;
         for (Zone z : targets()) {
             z.color = rgb;
-            sendColor(z);
+            engine.setTarget(z);
             if (ed != null) ed.putInt("c_" + z.code, rgb);
         }
         if (ed != null) ed.apply();
@@ -343,7 +337,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         SharedPreferences.Editor ed = done ? prefs.edit() : null;
         for (Zone z : targets()) {
             z.brightness = percent;
-            ble.send("b" + z.code, Led.brightness(percent, z.code));
+            engine.setTarget(z);
             if (ed != null) ed.putInt("b_" + z.code, percent);
         }
         if (ed != null) ed.apply();
@@ -374,7 +368,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             int col = f.type == Favorite.GENERIC ? f.color() : f.colorFor(z.code);
             if (col < 0) continue;
             z.color = col;
-            sendColor(z);
+            engine.setTarget(z);
             ed.putInt("c_" + z.code, col);
         }
         ed.apply();
@@ -443,6 +437,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     default:
                         dot = 0xFFFF5252;
                 }
+                if (state == BleLed.READY && engine != null) engine.start();
                 if (status == null) return;
                 statusDot.setColor(dot);
                 status.setText(text);
@@ -478,6 +473,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     @Override
     protected void onStop() {
         // Let go of the lights so the phone app can still connect when we're not on screen.
+        engine.stop();
         ble.stop();
         super.onStop();
     }

@@ -44,7 +44,7 @@ final class BleLed {
     private boolean directTried;
     private static final UUID SERVICE = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb");
     private static final UUID WRITE = UUID.fromString("0000fff3-0000-1000-8000-00805f9b34fb");
-    private static final long SEND_INTERVAL_MS = 35;
+    private static final long SEND_INTERVAL_MS = 15;
 
     private final Context ctx;
     private final Listener listener;
@@ -109,25 +109,27 @@ final class BleLed {
             if (!running) return;
             if (state == READY && gatt != null && ch != null && !queue.isEmpty()) {
                 Iterator<Map.Entry<String, byte[]>> it = queue.entrySet().iterator();
-                byte[] next = it.next().getValue();
-                it.remove();
-                write(next);
+                Map.Entry<String, byte[]> next = it.next();
+                // Only drop it from the queue once Android accepted it; if the Bluetooth
+                // stack was still busy, it stays and is retried on the next round.
+                if (write(next.getValue())) it.remove();
             }
             h.postDelayed(this, SEND_INTERVAL_MS);
         }
     };
 
     @SuppressWarnings("deprecation")
-    private void write(byte[] data) {
+    private boolean write(byte[] data) {
         try {
             if (Build.VERSION.SDK_INT >= 33) {
-                gatt.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
+                return gatt.writeCharacteristic(ch, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == 0;
             } else {
                 ch.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
                 ch.setValue(data);
-                gatt.writeCharacteristic(ch);
+                return gatt.writeCharacteristic(ch);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            return true; // broken write: don't retry it forever
         }
     }
 

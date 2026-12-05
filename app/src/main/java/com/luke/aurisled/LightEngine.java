@@ -1,0 +1,159 @@
+package com.luke.aurisled;
+
+import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Drives the physical LEDs smoothly toward what the UI asks for.
+ *
+ * - Colors move in HSV, the hue taking the shortest way round the wheel
+ *   (red → blue goes through magenta, not through green).
+ * - Brightness is applied by scaling the RGB values, because the controller
+ *   jumps back to 100 % brightness on every color command. Its own brightness
+ *   therefore simply stays at 100 % and never flashes.
+ * - Every channel uses a critically-damped spring, which gives a soft ease-in
+ *   and ease-out and follows a moving finger without lagging behind much.
+ */
+final class LightEngine {
+
+    private static final long TICK_MS = 30;
+    private static final float COLOR_TIME = 0.14f;   // seconds, smoothing of color
+    private static final float BRIGHT_TIME = 0.18f;  // seconds, smoothing of brightness
+
+    private static final class State {
+        float h, s, v, b;          // current output
+        float th, ts, tv, tb;      // target
+        float vh, vs, vv, vb;      // spring velocities
+        int lastSent = -1;
+    }
+
+    private final BleLed ble;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Map<Integer, State> states = new HashMap<>();
+    private boolean running;
+
+    LightEngine(BleLed ble) {
+        this.ble = ble;
+    }
+
+    /** Start from a zone's saved state without sending anything. */
+    void init(Zone z) {
+        State st = new State();
+        float[] hsv = hsv(z.color);
+        st.h = st.th = hsv[0];
+        st.s = st.ts = hsv[1];
+        st.v = st.tv = hsv[2];
+        st.b = st.tb = z.brightness;
+        st.lastSent = output(st);
+        states.put(z.code, st);
+    }
+
+    /** New color / brightness for a zone: the LEDs ease toward it. */
+    void setTarget(Zone z) {
+        State st = states.get(z.code);
+        if (st == null) {
+            init(z);
+            st = states.get(z.code);
+            st.lastSent = -1;
+        }
+        float[] hsv = hsv(z.color);
+        float th = hsv[0];
+        if (hsv[1] < 0.02f) th = st.h;   // going to white: keep the hue, only saturation moves
+        if (st.s < 0.02f) st.h = th;     // coming from white: hue change is invisible, jump it
+        float d = ((th - st.h + 540f) % 360f) - 180f; // shortest way round
+        st.th = st.h + d;
+        st.ts = hsv[1];
+        st.tv = hsv[2];
+        st.tb = z.brightness;
+        start();
+    }
+
+    /** Make sure anything not yet delivered gets sent (e.g. after reconnecting). */
+    void start() {
+        if (running) return;
+        running = true;
+        handler.post(tick);
+    }
+
+    void stop() {
+        running = false;
+        handler.removeCallbacks(tick);
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            float dt = TICK_MS / 1000f;
+            boolean busy = false;
+            boolean ready = ble.isReady();
+            for (Map.Entry<Integer, State> e : states.entrySet()) {
+                State st = e.getValue();
+                float[] r;
+                r = damp(st.h, st.th, st.vh, COLOR_TIME, dt); st.h = r[0]; st.vh = r[1];
+                r = damp(st.s, st.ts, st.vs, COLOR_TIME, dt); st.s = r[0]; st.vs = r[1];
+                r = damp(st.v, st.tv, st.vv, COLOR_TIME, dt); st.v = r[0]; st.vv = r[1];
+                r = damp(st.b, st.tb, st.vb, BRIGHT_TIME, dt); st.b = r[0]; st.vb = r[1];
+
+                boolean settled = Math.abs(st.h - st.th) < 0.3f && Math.abs(st.s - st.ts) < 0.003f
+                        && Math.abs(st.v - st.tv) < 0.003f && Math.abs(st.b - st.tb) < 0.2f;
+                if (settled) {
+                    st.h = st.th = ((st.th % 360f) + 360f) % 360f;
+                    st.s = st.ts;
+                    st.v = st.tv;
+                    st.b = st.tb;
+                    st.vh = st.vs = st.vv = st.vb = 0;
+                }
+
+                int rgb = output(st);
+                if (rgb != st.lastSent) {
+                    if (ready) {
+                        ble.send("c" + e.getKey(), Led.color(rgb, e.getKey()));
+                        st.lastSent = rgb;
+                    }
+                }
+                if (!settled) busy = true;
+            }
+            if (busy) handler.postDelayed(this, TICK_MS);
+            else running = false;
+        }
+    };
+
+    /** The RGB actually sent: color scaled by brightness. */
+    private static int output(State st) {
+        float h = ((st.h % 360f) + 360f) % 360f;
+        float s = clamp(st.s), v = clamp(st.v);
+        int c = Color.HSVToColor(new float[]{h, s, v});
+        float k = clamp(st.b / 100f);
+        int r = Math.round(((c >> 16) & 0xFF) * k);
+        int g = Math.round(((c >> 8) & 0xFF) * k);
+        int b = Math.round((c & 0xFF) * k);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static float[] hsv(int rgb) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(0xFF000000 | rgb, hsv);
+        return hsv;
+    }
+
+    private static float clamp(float x) {
+        return x < 0 ? 0 : (x > 1 ? 1 : x);
+    }
+
+    /** Critically-damped spring step (as in game engines' SmoothDamp). Returns {value, velocity}. */
+    private static float[] damp(float cur, float target, float vel, float smoothTime, float dt) {
+        float omega = 2f / smoothTime;
+        float x = omega * dt;
+        float exp = 1f / (1f + x + 0.48f * x * x + 0.235f * x * x * x);
+        float change = cur - target;
+        float temp = (vel + omega * change) * dt;
+        float newVel = (vel - omega * temp) * exp;
+        float out = target + (change + temp) * exp;
+        return new float[]{out, newVel};
+    }
+}
