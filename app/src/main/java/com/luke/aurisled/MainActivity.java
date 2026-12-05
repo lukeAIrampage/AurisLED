@@ -373,14 +373,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
     }
 
     private void applyFavorite(Favorite f) {
-        if (f.type == Favorite.GENERIC) {
-            wheel.setColor(f.color());
-            applyColor(f.color(), true);
-            return;
-        }
+        // full dot = every zone; split dot = only the halves it has
         SharedPreferences.Editor ed = prefs.edit();
         for (Zone z : zones) {
-            int col = f.colorFor(z.code);
+            int col = f.type == Favorite.GENERIC ? f.color() : f.colorFor(z.code);
             if (col < 0) continue;
             z.color = col;
             sendColor(z);
