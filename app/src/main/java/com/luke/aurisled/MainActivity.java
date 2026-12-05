@@ -201,8 +201,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 showFavMenu(slot, centerX);
             }
         });
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(58));
-        flp.topMargin = dp(6);
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(84)); // same height as the zone cards row
         col.addView(favBar, flp);
 
         slider = new BrightnessSlider(this);

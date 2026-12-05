@@ -99,7 +99,7 @@ final class FavoritesBar extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        r.set(d / 2, d / 2, getWidth() - d / 2, getHeight() - d / 2);
+        r.set(d / 2, ZoneCards.PAD_TOP_DP * d, getWidth() - d / 2, getHeight() - ZoneCards.PAD_BOTTOM_DP * d);
         c.drawRoundRect(r, 18 * d, 18 * d, tray);
         c.drawRoundRect(r, 18 * d, 18 * d, trayBorder);
         float rad = Math.min(17 * d, slotW() / 2f - 3 * d);

@@ -5,6 +5,7 @@ import android.animation.ValueAnimator;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Path;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -14,7 +15,7 @@ import android.view.animation.AccelerateDecelerateInterpolator;
 
 import java.util.List;
 
-/** One card per zone plus "Wszystkie", tinted with the zone's color. The selected card lifts and gets a white ring. */
+/** One card per zone plus "Wszystkie", tinted with the zone's color. The selected card gets a breathing neon edge in its color(s). */
 final class ZoneCards extends View {
 
     interface Listener {
@@ -34,6 +35,9 @@ final class ZoneCards extends View {
     private final RectF gr = new RectF();
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint inner = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path clip = new Path();
     private float pulse = 0f;
     private ValueAnimator pulser;
 
@@ -48,8 +52,12 @@ final class ZoneCards extends View {
         sub.setColor(0xA0FFFFFF);
         sub.setTextSize(12 * d);
         sub.setTypeface(Fonts.regular(c));
-        glow.setMaskFilter(new BlurMaskFilter(16 * d, BlurMaskFilter.Blur.NORMAL));
+        glow.setMaskFilter(new BlurMaskFilter(22 * d, BlurMaskFilter.Blur.NORMAL));
         base.setColor(0xFF14181E);
+        rim.setStyle(Paint.Style.STROKE);
+        inner.setStyle(Paint.Style.STROKE);
+        inner.setStrokeWidth(12 * d);
+        inner.setMaskFilter(new BlurMaskFilter(7 * d, BlurMaskFilter.Blur.NORMAL));
     }
 
     void setZones(List<Zone> z) {
@@ -72,8 +80,10 @@ final class ZoneCards extends View {
 
     // room around the cards so the glow isn't cut off
     private float padX() { return 8 * d; }
-    private float padTop() { return 4 * d; }
-    private float padBottom() { return 14 * d; }
+    // same insets as the favorites tray, so both rows line up
+    static final float PAD_TOP_DP = 9, PAD_BOTTOM_DP = 9;
+    private float padTop() { return PAD_TOP_DP * d; }
+    private float padBottom() { return PAD_BOTTOM_DP * d; }
 
     private float cardW() {
         float gap = 8 * d;
@@ -118,29 +128,50 @@ final class ZoneCards extends View {
             int c1 = idx >= 0 ? zones.get(idx).color : zones.get(0).color;
             int c2 = idx >= 0 ? zones.get(idx).color : zones.get(zones.size() - 1).color;
             float x = padX() + i * (w + gap);
-            float top = padTop() + (on ? 0 : lift);
-            r.set(x, top, x + w, getHeight() - padBottom() - lift + (on ? 0 : lift));
+            r.set(x, padTop(), x + w, getHeight() - padBottom());
 
             if (on) {
-                // soft glow breathing from under the card, in the zone's color(s)
-                float grow = 2 * d + pulse * 3 * d;
-                gr.set(r.left - grow, r.top + 6 * d, r.right + grow, r.bottom + 6 * d + grow);
-                glow.setShader(new LinearGradient(gr.left, 0, gr.right, 0,
-                        0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP));
-                glow.setAlpha((int) (255 * (0.45f + 0.4f * pulse)));
-                c.drawRoundRect(gr, rad, rad, glow);
+                // neon look: outer halo all around, dark inside, glow along the inner edge, bright thin rim
+                LinearGradient grad = new LinearGradient(r.left, 0, r.right, 0,
+                        0xFF000000 | c1, 0xFF000000 | c2, Shader.TileMode.CLAMP);
+                float grow = 3 * d + pulse * 4 * d;
+                gr.set(r.left - grow, r.top - grow, r.right + grow, r.bottom + grow + 2 * d);
+                glow.setShader(grad);
+                glow.setAlpha((int) (255 * (0.6f + 0.4f * pulse)));
+                c.drawRoundRect(gr, rad + grow, rad + grow, glow);
+
+                base.setColor(0xFF080B11);
+                c.drawRoundRect(r, rad, rad, base);
                 bg.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
-                        new int[]{argb(c1, .5f), argb(c2, .32f), 0xFF14181E}, new float[]{0f, .7f, 1f}, Shader.TileMode.CLAMP));
+                        argb(c1, .10f), argb(c2, .10f), Shader.TileMode.CLAMP));
+                c.drawRoundRect(r, rad, rad, bg);
+
+                c.save();
+                clip.reset();
+                clip.addRoundRect(r, rad, rad, Path.Direction.CW);
+                c.clipPath(clip);
+                inner.setShader(grad);
+                inner.setAlpha((int) (255 * (0.55f + 0.3f * pulse)));
+                c.drawRoundRect(r, rad, rad, inner);
+                c.restore();
+
+                rim.setShader(grad);
+                rim.setStrokeWidth(1.6f * d);
+                c.drawRoundRect(r, rad, rad, rim);
+                rim.setShader(null);
+                rim.setColor(0x80FFFFFF);
+                rim.setStrokeWidth(0.7f * d);
+                c.drawRoundRect(r, rad, rad, rim);
             } else {
+                base.setColor(0xFF14181E);
+                c.drawRoundRect(r, rad, rad, base);
                 bg.setShader(new LinearGradient(r.left, r.top, r.right, r.bottom,
                         new int[]{argb(c1, .14f), 0xFF14181E}, new float[]{0f, .7f}, Shader.TileMode.CLAMP));
+                c.drawRoundRect(r, rad, rad, bg);
+                stroke.setStrokeWidth(d);
+                stroke.setColor(0x10FFFFFF);
+                c.drawRoundRect(r, rad, rad, stroke);
             }
-            bg.clearShadowLayer();
-            c.drawRoundRect(r, rad, rad, base);
-            c.drawRoundRect(r, rad, rad, bg);
-            stroke.setStrokeWidth(d);
-            stroke.setColor(on ? 0x24FFFFFF : 0x10FFFFFF);
-            c.drawRoundRect(r, rad, rad, stroke);
 
             // title (wraps to two lines if needed)
             String name = idx >= 0 ? zones.get(idx).name : "Wszystkie";
