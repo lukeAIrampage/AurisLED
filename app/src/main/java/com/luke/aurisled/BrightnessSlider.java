@@ -96,7 +96,7 @@ final class BrightnessSlider extends View {
     protected void onDraw(Canvas c) {
         float inset = 12 * d; // room for the glow
         rect.set(0, 0, getWidth(), getHeight());
-        float rad = rect.width() / 2f;
+        float rad = 16 * d; // same rounding as the zone cards
         c.drawRoundRect(rect, rad, rad, track);
 
         float h = Math.max(rect.height() * shown / 100f, rect.height() * 0.22f);

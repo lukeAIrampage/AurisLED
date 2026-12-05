@@ -118,15 +118,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
         status = new TextView(this);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        status.setTextColor(0xFFFFFFFF);
+        status.setTextColor(0xB0FFFFFF);
         status.setTypeface(Fonts.medium(this));
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(dp(8), dp(4), dp(10), dp(4));
-        GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(dp(20));
-        pill.setColor(0x0DFFFFFF);
-        pill.setStroke(dp(1), 0x14FFFFFF);
-        status.setBackground(pill);
+        status.setPadding(0, dp(4), 0, dp(4)); // plain status line, not a button
         statusDot = new GradientDrawable();
         statusDot.setShape(GradientDrawable.OVAL);
         statusDot.setSize(dp(7), dp(7));
