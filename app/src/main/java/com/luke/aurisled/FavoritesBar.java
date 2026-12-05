@@ -113,29 +113,23 @@ final class FavoritesBar extends View {
                 c.drawLine(cx, cy - 7 * d, cx, cy + 7 * d, plus);
             } else {
                 Favorite f = colors.get(i);
-                if (f.type == Favorite.SCENE && zones != null && zones.size() > 1) {
-                    int a = f.colorFor(zones.get(0).code), b = f.colorFor(zones.get(zones.size() - 1).code);
-                    fill.setColor(0xFF000000 | (a < 0 ? f.color() : a));
-                    c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 90, 180, true, fill);
-                    fill.setColor(0xFF000000 | (b < 0 ? f.color() : b));
-                    c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 270, 180, true, fill);
-                } else {
+                if (f.type == Favorite.GENERIC || zones == null || zones.size() < 2) {
                     fill.setColor(0xFF000000 | f.color());
                     c.drawCircle(cx, cy, rad, fill);
+                } else {
+                    // top half = dash + doors, bottom half = feet (like the car: front at the top)
+                    int top = f.colorFor(zones.get(zones.size() - 1).code);
+                    int bottom = f.colorFor(zones.get(0).code);
+                    fill.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
+                    c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180, 180, true, fill);
+                    fill.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
+                    c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 0, 180, true, fill);
                 }
                 shine.setShader(new RadialGradient(cx - rad * 0.3f, cy - rad * 0.4f, rad * 0.9f,
                         0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
                 c.drawCircle(cx, cy, rad, shine);
                 ring.setColor(0x30FFFFFF);
                 c.drawCircle(cx, cy, rad - d, ring);
-                if (f.type == Favorite.ZONE && zones != null) {
-                    String l = "";
-                    for (Zone z : zones) if (z.code == f.codes[0]) l = z.name.substring(0, 1).toUpperCase();
-                    int col = f.color();
-                    int lum = (int) (0.3 * ((col >> 16) & 0xFF) + 0.59 * ((col >> 8) & 0xFF) + 0.11 * (col & 0xFF));
-                    letter.setColor(lum > 150 ? 0xE6101317 : 0xF2FFFFFF);
-                    c.drawText(l, cx, cy + 5.5f * d, letter);
-                }
             }
         }
     }

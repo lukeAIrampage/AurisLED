@@ -114,19 +114,31 @@ final class ZoneCards extends View {
 
             // dot + value
             float dy = r.bottom - 14 * d, dr = 5 * d, dx = tx + dr;
-            if (idx >= 0) {
-                dot.setColor(0xFF000000 | c1);
-                dot.setShadowLayer(6 * d, 0, 0, 0xFF000000 | c1);
-                c.drawCircle(dx, dy, dr, dot);
-                dot.clearShadowLayer();
-                c.drawText(zones.get(idx).brightness + "%", dx + dr + 6 * d, dy + 4 * d, sub);
+            // dot: top half = dash + doors, bottom half = feet (front of the car at the top)
+            int feet = zones.get(0).color, dash = zones.get(zones.size() - 1).color;
+            int top, bottom;
+            String label;
+            if (idx < 0) {
+                top = dash;
+                bottom = feet;
+                label = "Wszystko";
+            } else if (idx == 0) {
+                top = -1;
+                bottom = feet;
+                label = zones.get(idx).brightness + "%";
             } else {
-                dot.setColor(0xFF000000 | c1);
-                c.drawArc(dx - dr, dy - dr, dx + dr, dy + dr, 90, 180, true, dot);
-                dot.setColor(0xFF000000 | c2);
-                c.drawArc(dx - dr, dy - dr, dx + dr, dy + dr, 270, 180, true, dot);
-                c.drawText("Wszystko", dx + dr + 6 * d, dy + 4 * d, sub);
+                top = dash;
+                bottom = -1;
+                label = zones.get(idx).brightness + "%";
             }
+            dot.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
+            c.drawArc(dx - dr, dy - dr, dx + dr, dy + dr, 180, 180, true, dot);
+            dot.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
+            c.drawArc(dx - dr, dy - dr, dx + dr, dy + dr, 0, 180, true, dot);
+            stroke.setStrokeWidth(d);
+            stroke.setColor(0x40FFFFFF);
+            c.drawCircle(dx, dy, dr, stroke);
+            c.drawText(label, dx + dr + 6 * d, dy + 4 * d, sub);
         }
     }
 
