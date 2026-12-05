@@ -18,25 +18,24 @@ final class ColorWheel extends View {
     }
 
     private Listener listener;
+    private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hues = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint knobFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint knobRing = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint knobShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float d;
     private float cx, cy, r;
-    private float hue = 0f, sat = 1f;
+    private float hue = 0f, sat = 0f;
     private boolean dragging;
 
     ColorWheel(Context c) {
         super(c);
         d = getResources().getDisplayMetrics().density;
-        knobRing.setStyle(Paint.Style.STROKE);
-        knobRing.setStrokeWidth(4 * d);
-        knobRing.setColor(Color.WHITE);
-        knobShadow.setStyle(Paint.Style.STROKE);
-        knobShadow.setStrokeWidth(2 * d);
-        knobShadow.setColor(0x99000000);
+        setLayerType(LAYER_TYPE_SOFTWARE, null); // for the soft shadows
+        base.setColor(0xFF12161C);
+        base.setShadowLayer(30 * d / 2, 0, 10 * d, 0xB3000000);
+        knob.setColor(Color.WHITE);
+        knob.setShadowLayer(6 * d, 0, 4 * d, 0x8C000000);
     }
 
     void setListener(Listener l) {
@@ -59,25 +58,25 @@ final class ColorWheel extends View {
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         cx = w / 2f;
         cy = h / 2f;
-        r = Math.min(w, h) / 2f - 20 * d;
+        r = Math.max(1f, Math.min(w, h) / 2f - 22 * d);
         int[] cols = new int[13];
         for (int i = 0; i < 13; i++) cols[i] = Color.HSVToColor(new float[]{(i * 30) % 360, 1f, 1f});
         hues.setShader(new SweepGradient(cx, cy, cols, null));
-        white.setShader(new RadialGradient(cx, cy, Math.max(r, 1f), Color.WHITE, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        white.setShader(new RadialGradient(cx, cy, r,
+                new int[]{0xFFFFFFFF, 0xEBFFFFFF, 0x00FFFFFF}, new float[]{0f, .15f, 1f}, Shader.TileMode.CLAMP));
     }
 
     @Override
     protected void onDraw(Canvas c) {
+        c.drawCircle(cx, cy, r + 6 * d, base);
         c.drawCircle(cx, cy, r, hues);
         c.drawCircle(cx, cy, r, white);
         double a = Math.toRadians(hue);
         float kx = cx + (float) Math.cos(a) * sat * r;
         float ky = cy + (float) Math.sin(a) * sat * r;
-        float kr = 17 * d;
+        c.drawCircle(kx, ky, 20 * d, knob);
         knobFill.setColor(0xFF000000 | current());
-        c.drawCircle(kx, ky, kr, knobFill);
-        c.drawCircle(kx, ky, kr + 3 * d, knobShadow);
-        c.drawCircle(kx, ky, kr, knobRing);
+        c.drawCircle(kx, ky, 15 * d, knobFill);
     }
 
     @Override
@@ -88,7 +87,8 @@ final class ColorWheel extends View {
             case MotionEvent.ACTION_DOWN:
                 if (dist > r + 30 * d) return false;
                 dragging = true;
-                // fall through
+                update(dx, dy, dist, false);
+                return true;
             case MotionEvent.ACTION_MOVE:
                 if (!dragging) return false;
                 update(dx, dy, dist, false);
@@ -110,7 +110,7 @@ final class ColorWheel extends View {
         if (a < 0) a += 360f;
         hue = a;
         sat = Math.min(1f, dist / r);
-        if (sat > 0.93f) sat = 1f; // easy to hit fully saturated colors at the edge
+        if (sat > 0.93f) sat = 1f;
         invalidate();
         if (listener != null) listener.onColor(current(), done);
     }

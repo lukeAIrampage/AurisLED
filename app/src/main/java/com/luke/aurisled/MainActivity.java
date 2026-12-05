@@ -4,15 +4,16 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -23,44 +24,44 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
     private static final int REQ_PERMS = 1;
     private static final int[] DEFAULT_FAVORITES = {
-            0xFF0000, 0xFF5000, 0xFFFFFF, 0x00FF00, 0x00E5FF, 0x0000FF, 0x8A00FF, 0xFF0080
+            0xFF0000, 0xFF6A00, 0xFFFFFF, 0x00FF6A, 0x00C2FF, 0x2F4BFF, 0x9B30FF, 0xFF2A6D
     };
 
     private final List<Zone> zones = new ArrayList<>();
-    private int selected = -1; // -1 = ALL
-    private int[] favorites = new int[8];
+    private final List<Integer> favorites = new ArrayList<>();
+    private int selected = -1; // -1 = all
 
     private SharedPreferences prefs;
     private BleLed ble;
+    private Backdrop backdrop;
     private CarView carView;
+    private ZoneCards cards;
     private ColorWheel wheel;
     private BrightnessSlider slider;
     private FavoritesBar favBar;
     private TextView status;
-    private final List<TextView> chips = new ArrayList<>();
+    private GradientDrawable statusDot;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
 
-        // ---- Zones of the car. Zone byte -> what it lights up.
-        zones.add(new Zone("FEET", 0x10, CarView.PART_FEET));
-        zones.add(new Zone("DASH + DOORS", 0x40, CarView.PART_DASH, CarView.PART_DOORS));
+        // ---- Zones of the car: name, zone byte, parts of the drawing it lights.
+        zones.add(new Zone("Nogi", 0x10, CarView.PART_FEET));
+        zones.add(new Zone("Deska + drzwi", 0x40, CarView.PART_DASH, CarView.PART_DOORS));
 
         prefs = getSharedPreferences("state", MODE_PRIVATE);
         for (Zone z : zones) {
             z.color = prefs.getInt("c_" + z.code, 0xFFFFFF);
             z.brightness = prefs.getInt("b_" + z.code, 100);
         }
-        for (int i = 0; i < favorites.length; i++) {
-            favorites[i] = prefs.getInt("fav_" + i, DEFAULT_FAVORITES[i]);
-        }
+        loadFavorites();
         selected = prefs.getInt("selected", -1);
         if (selected >= zones.size()) selected = -1;
 
         ble = new BleLed(this, this);
         buildUi();
-        refreshSelection();
+        refreshAll();
     }
 
     // ------------------------------------------------------------------ UI
@@ -69,16 +70,70 @@ public class MainActivity extends Activity implements BleLed.Listener {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 
-    private void buildUi() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setBackgroundColor(0xFF0B0E12);
-        root.setPadding(dp(12), dp(10), dp(12), dp(10));
+    private static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = LinearLayout.LayoutParams.WRAP_CONTENT;
 
-        // left: car + zone buttons + status
+    private void buildUi() {
+        FrameLayout root = new FrameLayout(this);
+        backdrop = new Backdrop(this);
+        root.addView(backdrop, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(dp(12), dp(10), dp(12), dp(12));
+        root.addView(row, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        // ---- left: header, car, zone cards
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        root.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.40f));
+        row.addView(left, new LinearLayout.LayoutParams(0, MATCH, 0.40f));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(4), 0, dp(4), 0);
+        left.addView(head, new LinearLayout.LayoutParams(MATCH, dp(30)));
+
+        TextView brand = new TextView(this);
+        brand.setText("Auris");
+        brand.setTextColor(0xFFFFFFFF);
+        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        brand.setTypeface(Fonts.semibold(this));
+        head.addView(brand, new LinearLayout.LayoutParams(WRAP, WRAP));
+        TextView brand2 = new TextView(this);
+        brand2.setText("LED");
+        brand2.setTextColor(0xFF8F99A6);
+        brand2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        brand2.setTypeface(Fonts.regular(this));
+        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, WRAP, 1f);
+        b2.leftMargin = dp(5);
+        head.addView(brand2, b2);
+
+        status = new TextView(this);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        status.setTextColor(0xFFFFFFFF);
+        status.setTypeface(Fonts.medium(this));
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPadding(dp(8), dp(4), dp(10), dp(4));
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(dp(20));
+        pill.setColor(0x0DFFFFFF);
+        pill.setStroke(dp(1), 0x14FFFFFF);
+        status.setBackground(pill);
+        statusDot = new GradientDrawable();
+        statusDot.setShape(GradientDrawable.OVAL);
+        statusDot.setSize(dp(7), dp(7));
+        statusDot.setColor(0xFFFFB020);
+        status.setCompoundDrawablesRelativeWithIntrinsicBounds(statusDot, null, null, null);
+        status.setCompoundDrawablePadding(dp(6));
+        status.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (hasPermissions()) ble.reconnect();
+                else askPermissions();
+            }
+        });
+        head.addView(status, new LinearLayout.LayoutParams(WRAP, WRAP));
 
         carView = new CarView(this);
         carView.setZones(zones);
@@ -88,38 +143,30 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 select(zoneIndex);
             }
         });
-        left.addView(carView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        left.addView(carView, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
-        LinearLayout chipRow = new LinearLayout(this);
-        chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        left.addView(chipRow, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(60)));
-        for (int i = 0; i < zones.size(); i++) addChip(chipRow, zones.get(i).name, i);
-        addChip(chipRow, "ALL", -1);
-
-        status = new TextView(this);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(0, dp(6), 0, 0);
-        status.setOnClickListener(new View.OnClickListener() {
+        cards = new ZoneCards(this);
+        cards.setZones(zones);
+        cards.setListener(new ZoneCards.Listener() {
             @Override
-            public void onClick(View v) {
-                if (hasPermissions()) ble.reconnect();
-                else askPermissions();
+            public void onSelect(int index) {
+                select(index);
             }
         });
-        left.addView(status, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        onStatus(BleLed.OFF, "Starting…");
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(68));
+        clp.topMargin = dp(6);
+        left.addView(cards, clp);
 
-        // right: wheel + favorites | brightness
+        // ---- right: wheel + favorites | brightness
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 0.60f);
-        rlp.leftMargin = dp(12);
-        root.addView(right, rlp);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, MATCH, 0.60f);
+        rlp.leftMargin = dp(14);
+        row.addView(right, rlp);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        right.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        right.addView(col, new LinearLayout.LayoutParams(0, MATCH, 1f));
 
         wheel = new ColorWheel(this);
         wheel.setListener(new ColorWheel.Listener() {
@@ -128,7 +175,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 applyColor(rgb, done);
             }
         });
-        col.addView(wheel, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        col.addView(wheel, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         favBar = new FavoritesBar(this);
         favBar.setColors(favorites);
@@ -140,14 +187,22 @@ public class MainActivity extends Activity implements BleLed.Listener {
             }
 
             @Override
-            public void onSave(int slot) {
-                favorites[slot] = currentZone().color;
-                prefs.edit().putInt("fav_" + slot, favorites[slot]).apply();
+            public void onAdd() {
+                if (favorites.size() >= FavoritesBar.MAX) return;
+                favorites.add(currentZone().color);
+                saveFavorites();
                 favBar.invalidate();
-                Toast.makeText(MainActivity.this, "Saved to favorites", Toast.LENGTH_SHORT).show();
+                toast("Zapisano w ulubionych");
+            }
+
+            @Override
+            public void onHold(int slot, float centerX) {
+                showFavMenu(slot, centerX);
             }
         });
-        col.addView(favBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(58)));
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(58));
+        flp.topMargin = dp(6);
+        col.addView(favBar, flp);
 
         slider = new BrightnessSlider(this);
         slider.setListener(new BrightnessSlider.Listener() {
@@ -156,42 +211,92 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 applyBrightness(percent, done);
             }
         });
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.MATCH_PARENT);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(78), MATCH);
         slp.leftMargin = dp(12);
         right.addView(slider, slp);
 
         setContentView(root);
+        onStatus(BleLed.OFF, "Uruchamiam…");
     }
 
-    private void addChip(LinearLayout row, String label, final int index) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setGravity(Gravity.CENTER);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(Color.WHITE);
-        t.setMaxLines(2);
-        t.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, TypedValue.COMPLEX_UNIT_SP);
-        t.setPadding(dp(6), dp(4), dp(6), dp(4));
-        t.setTag(index);
-        t.setOnClickListener(new View.OnClickListener() {
+    private void showFavMenu(final int slot, float centerX) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setPadding(dp(6), dp(6), dp(6), dp(6));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(14));
+        bg.setColor(0xFF1D232B);
+        bg.setStroke(dp(1), 0x1AFFFFFF);
+        box.setBackground(bg);
+
+        final PopupWindow pw = new PopupWindow(box, WRAP, WRAP, true);
+        pw.setBackgroundDrawable(new ColorDrawable(0));
+        pw.setOutsideTouchable(true);
+        pw.setElevation(dp(12));
+
+        TextView replace = menuButton("Zamień na obecny", 0xFFFFFFFF);
+        replace.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                select(index);
+                favorites.set(slot, currentZone().color);
+                saveFavorites();
+                favBar.invalidate();
+                pw.dismiss();
+                toast("Zamieniono");
             }
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-        lp.setMargins(dp(4), dp(6), dp(4), dp(2));
-        row.addView(t, lp);
-        chips.add(t);
+        TextView delete = menuButton("Usuń", 0xFFFF8A8A);
+        delete.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                favorites.remove(slot);
+                saveFavorites();
+                favBar.invalidate();
+                pw.dismiss();
+                toast("Usunięto");
+            }
+        });
+        box.addView(replace);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(WRAP, WRAP);
+        dl.leftMargin = dp(6);
+        box.addView(delete, dl);
+
+        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int[] loc = new int[2];
+        favBar.getLocationInWindow(loc);
+        int x = loc[0] + Math.round(centerX) - box.getMeasuredWidth() / 2;
+        int y = loc[1] - box.getMeasuredHeight() - dp(6);
+        pw.showAtLocation(favBar, Gravity.NO_GRAVITY, Math.max(dp(4), x), y);
     }
+
+    private TextView menuButton(String text, int color) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(color);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        t.setTypeface(Fonts.medium(this));
+        t.setPadding(dp(14), dp(10), dp(14), dp(10));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(10));
+        bg.setColor(0x12FFFFFF);
+        t.setBackground(bg);
+        return t;
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    // --------------------------------------------------------------- state
 
     private void select(int index) {
         selected = index;
         prefs.edit().putInt("selected", selected).apply();
-        refreshSelection();
+        Zone z = currentZone();
+        wheel.setColor(z.color);
+        refreshAll();
     }
 
-    /** The zone whose values the controls show (first zone when ALL is selected). */
     private Zone currentZone() {
         return zones.get(selected < 0 ? 0 : selected);
     }
@@ -203,34 +308,21 @@ public class MainActivity extends Activity implements BleLed.Listener {
         return list;
     }
 
-    private void refreshSelection() {
+    private void refreshAll() {
         Zone z = currentZone();
         wheel.setColor(z.color);
+        refreshLive();
+    }
+
+    /** Everything that follows the colors and brightness, but not the wheel knob (it moves itself while dragging). */
+    private void refreshLive() {
+        Zone z = currentZone();
         slider.setValue(z.brightness);
         slider.setTint(z.color);
         carView.setSelected(selected);
-        refreshChips();
+        cards.setSelected(selected);
+        backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
     }
-
-    private void refreshChips() {
-        for (TextView t : chips) {
-            int idx = (Integer) t.getTag();
-            boolean on = idx == selected;
-            GradientDrawable bg = new GradientDrawable();
-            bg.setCornerRadius(dp(12));
-            if (on) {
-                bg.setColor(0xFF2A3340);
-                bg.setStroke(dp(3), Color.WHITE);
-            } else {
-                bg.setColor(0xFF161B22);
-                bg.setStroke(dp(1), 0xFF39424E);
-            }
-            t.setBackground(bg);
-            t.setTextColor(on ? Color.WHITE : 0xFF9AA4B2);
-        }
-    }
-
-    // --------------------------------------------------------------- actions
 
     private void applyColor(int rgb, boolean done) {
         SharedPreferences.Editor ed = done ? prefs.edit() : null;
@@ -240,8 +332,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             if (ed != null) ed.putInt("c_" + z.code, rgb);
         }
         if (ed != null) ed.apply();
-        slider.setTint(rgb);
-        carView.invalidate();
+        refreshLive();
     }
 
     private void applyBrightness(int percent, boolean done) {
@@ -252,7 +343,32 @@ public class MainActivity extends Activity implements BleLed.Listener {
             if (ed != null) ed.putInt("b_" + z.code, percent);
         }
         if (ed != null) ed.apply();
-        carView.invalidate();
+        refreshLive();
+    }
+
+    private void loadFavorites() {
+        favorites.clear();
+        String s = prefs.getString("favs", null);
+        if (s == null) {
+            for (int c : DEFAULT_FAVORITES) favorites.add(c);
+            return;
+        }
+        for (String part : s.split(",")) {
+            if (part.isEmpty()) continue;
+            try {
+                favorites.add(Integer.parseInt(part));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    }
+
+    private void saveFavorites() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < favorites.size(); i++) {
+            if (i > 0) sb.append(',');
+            sb.append(favorites.get(i));
+        }
+        prefs.edit().putString("favs", sb.toString()).apply();
     }
 
     // ------------------------------------------------------- bluetooth + perms
@@ -274,8 +390,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     default:
                         dot = 0xFFFF5252;
                 }
-                status.setText("●  " + text);
-                status.setTextColor(dot);
+                if (status == null) return;
+                statusDot.setColor(dot);
+                status.setText(text);
             }
         });
     }
@@ -317,6 +434,6 @@ public class MainActivity extends Activity implements BleLed.Listener {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         if (requestCode != REQ_PERMS) return;
         if (hasPermissions()) ble.start();
-        else onStatus(BleLed.OFF, "Bluetooth permission needed. Tap here.");
+        else onStatus(BleLed.OFF, "Dotknij, by włączyć Bluetooth");
     }
 }

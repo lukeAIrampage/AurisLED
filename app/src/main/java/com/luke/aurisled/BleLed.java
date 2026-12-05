@@ -77,7 +77,7 @@ final class BleLed {
         h.removeCallbacksAndMessages(null);
         stopScan();
         closeGatt();
-        setState(OFF, "Disconnected");
+        setState(OFF, "Rozłączono");
     }
 
     void reconnect() {
@@ -144,11 +144,11 @@ final class BleLed {
     private void connectOrScan() {
         if (!running) return;
         if (adapter == null) {
-            setState(OFF, "This device has no Bluetooth");
+            setState(OFF, "Brak Bluetooth");
             return;
         }
         if (!adapter.isEnabled()) {
-            setState(OFF, "Bluetooth is off");
+            setState(OFF, "Bluetooth wyłączony");
             scheduleRetry(3000);
             return;
         }
@@ -161,7 +161,7 @@ final class BleLed {
             scheduleRetry(2000);
             return;
         }
-        setState(SEARCHING, "Searching for the lights…");
+        setState(SEARCHING, "Szukam świateł…");
         ScanSettings settings = new ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
                 .build();
@@ -178,7 +178,7 @@ final class BleLed {
         @Override
         public void run() {
             stopScan();
-            setState(SEARCHING, "Lights not found. Is Magic CarLight connected? Retrying…");
+            setState(SEARCHING, "Nie widzę świateł – ponawiam…");
             scheduleRetry(2000);
         }
     };
@@ -221,7 +221,7 @@ final class BleLed {
 
     private void connect(BluetoothDevice d) {
         closeGatt();
-        setState(CONNECTING, "Connecting…");
+        setState(CONNECTING, "Łączę…");
         gatt = d.connectGatt(ctx, false, gattCb, BluetoothDevice.TRANSPORT_LE);
         h.postDelayed(connectTimeout, 15000);
     }
@@ -250,7 +250,7 @@ final class BleLed {
                         return;
                     }
                     if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
-                        setState(CONNECTING, "Connected, setting up…");
+                        setState(CONNECTING, "Konfiguruję…");
                         h.postDelayed(new Runnable() {
                             @Override
                             public void run() {
@@ -259,7 +259,7 @@ final class BleLed {
                         }, 300);
                     } else {
                         closeGatt();
-                        setState(SEARCHING, "Connection lost. Reconnecting…");
+                        setState(SEARCHING, "Łączę ponownie…");
                         scheduleRetry(1500);
                     }
                 }
@@ -276,14 +276,14 @@ final class BleLed {
                     BluetoothGattCharacteristic c = s == null ? null : s.getCharacteristic(WRITE);
                     if (c == null) {
                         closeGatt();
-                        setState(SEARCHING, "Wrong device. Retrying…");
+                        setState(SEARCHING, "Inne urządzenie – ponawiam…");
                         scheduleRetry(2000);
                         return;
                     }
                     ch = c;
                     h.removeCallbacks(connectTimeout);
                     prefs.edit().putString("addr", g.getDevice().getAddress()).apply();
-                    setState(READY, "Connected");
+                    setState(READY, "Połączono");
                 }
             });
         }

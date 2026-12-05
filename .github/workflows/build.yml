@@ -23,6 +23,11 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Get Outfit font
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fsSL -o app/src/main/assets/outfit.ttf "https://github.com/google/fonts/raw/main/ofl/outfit/Outfit%5Bwght%5D.ttf"
+
       - name: Build APK
         run: gradle assembleRelease --no-daemon --stacktrace
 
