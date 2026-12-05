@@ -53,7 +53,7 @@ final class BrightnessSlider extends View {
     }
 
     void setValue(int v) {
-        if (anim != null && anim.isRunning()) {
+        if ((anim != null && anim.isRunning()) || (follow != null && follow.isRunning())) {
             value = Math.max(1, Math.min(100, v));
             return; // let the running ease finish
         }
@@ -130,6 +130,27 @@ final class BrightnessSlider extends View {
         }
     }
 
+    private ValueAnimator follow; // eases the bar to a tapped spot
+
+    private void easeShownTo(final float target, long ms) {
+        if (anim != null) anim.cancel();
+        if (follow != null) follow.cancel();
+        final float from = shown;
+        follow = ValueAnimator.ofFloat(0f, 1f);
+        follow.setDuration(ms);
+        follow.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        follow.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override
+            public void onAnimationUpdate(ValueAnimator a) {
+                shown = from + (target - from) * (float) a.getAnimatedValue();
+                invalidate();
+            }
+        });
+        follow.start();
+    }
+
+    private boolean moved;
+
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
@@ -138,13 +159,34 @@ final class BrightnessSlider extends View {
         float frac = 1f - e.getY() / getHeight();
         int v = Math.max(1, Math.min(100, Math.round(frac * 100f)));
         boolean done = a == MotionEvent.ACTION_UP;
-        if (anim != null) anim.cancel();
-        if (v != value || done) {
+        if (a == MotionEvent.ACTION_DOWN) {
+            // tap: glide the bar to the new level
+            moved = false;
             value = v;
+            easeShownTo(v, 320);
+            if (listener != null) listener.onBrightness(value, false);
+            return true;
+        }
+        if (a == MotionEvent.ACTION_MOVE) {
+            moved = true;
+            boolean easing = follow != null && follow.isRunning();
+            value = v;
+            if (easing && Math.abs(v - shown) > 2) easeShownTo(v, 110); // catch up softly, then follow the finger
+            else {
+                if (follow != null) follow.cancel();
+                shown = v;
+                invalidate();
+            }
+            if (listener != null) listener.onBrightness(value, false);
+            return true;
+        }
+        // up
+        value = v;
+        if (moved && (follow == null || !follow.isRunning())) {
             shown = v;
             invalidate();
-            if (listener != null) listener.onBrightness(value, done);
         }
+        if (listener != null) listener.onBrightness(value, done);
         return true;
     }
 }
