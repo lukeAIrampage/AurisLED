@@ -204,14 +204,18 @@ final class Intro {
                 // the car swings into the left half: UI appears over the video while it settles
                 if (uiStage < 1 && pos >= dur - 1600) {
                     uiStage = 1;
-                    fadeIn(ui[3], 1200);
+                    // koło → presety → jasność → nagłówek → karty, one every 250 ms, each a short fade
+                    ui[3].setAlpha(1f);
+                    View[] seq = ui.length >= 7 ? new View[]{ui[4], ui[5], ui[6], ui[1], ui[2]} : new View[]{ui[3], ui[1], ui[2]};
+                    for (int i = 0; i < seq.length; i++) {
+                        seq[i].animate().alpha(1f).setStartDelay(250L * i).setDuration(450)
+                                .setInterpolator(new PathInterpolator(0.3f, 0f, 0.2f, 1f)).start();
+                    }
                     if (skipBtn != null) { // "Pomiń" fades out as the UI fades in
                         skipBtn.animate().cancel();
                         skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(1200).setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f)).start();
                     }
                 }
-                if (uiStage < 2 && pos >= dur - 1300) { uiStage = 2; fadeIn(ui[1], 1200); }
-                if (uiStage < 3 && pos >= dur - 1000) { uiStage = 3; fadeIn(ui[2], 1200); }
                 if (!lit && pos >= dur - 900) { lit = true; lightsOn(); } // lights come on while the car is still settling…
                 if (lit) followCar(pos);                                  // …and ride along with it
                 if (pos >= dur - 70) { // the video now shows exactly the PNG: plain swap
@@ -243,7 +247,12 @@ final class Intro {
         handedOff = true;
         carView.setLightMatrix(null);
         if (!lit) { lit = true; lightsOn(); }
-        for (int i = 1; i < ui.length; i++) if (ui[i].getAlpha() < 1f) fadeIn(ui[i], 400);
+        h.postDelayed(new Runnable() { // safety only
+            @Override
+            public void run() {
+                for (int i = 1; i < ui.length; i++) if (ui[i].getAlpha() < 1f) fadeIn(ui[i], 400);
+            }
+        }, 1400);
         try { if (player != null) player.pause(); } catch (Exception ignored) { }
         carView.setBody(1f); // identical image over the paused video first…
         h.postDelayed(new Runnable() { // …then the video goes, so no frame is ever empty

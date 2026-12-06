@@ -79,7 +79,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         });
         if (!introPlayed) {
             introPlayed = true;
-            intro = new Intro(this, root, carView, new View[]{backdrop, head, cards, right});
+            intro = new Intro(this, root, carView, new View[]{backdrop, head, cards, right, wheel, favBar, slider});
             intro.start();
         }
     }
