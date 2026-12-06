@@ -245,10 +245,6 @@ final class CarView extends View {
                 c.drawBitmap(rp, null, r, roofPaint);
             }
         }
-        if (zones != null) {
-            drawRing(c, selected, fade);
-            drawRing(c, prevSel, 1f - fade);
-        }
         c.restore();
     }
 

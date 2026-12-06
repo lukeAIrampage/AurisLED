@@ -175,8 +175,7 @@ final class Intro {
                 if (uiStage < 1 && pos >= dur - 1600) { uiStage = 1; fadeIn(ui[3], 1200); }
                 if (uiStage < 2 && pos >= dur - 1300) { uiStage = 2; fadeIn(ui[1], 1200); }
                 if (uiStage < 3 && pos >= dur - 1000) { uiStage = 3; fadeIn(ui[2], 1200); }
-                if (pos >= dur - 70) {
-                    player.pause();
+                if (pos >= dur - 400) { // start of the 0.4 s still hold: live car takes over, lights come on sooner
                     handoff();
                     return;
                 }
@@ -196,6 +195,7 @@ final class Intro {
             @Override
             public void run() {
                 if (done || layer == null) return;
+                try { if (player != null) player.pause(); } catch (Exception ignored) { }
                 if (video != null) video.setVisibility(View.INVISIBLE);
                 ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
                 bg.setDuration(900);
@@ -205,12 +205,12 @@ final class Intro {
                 if (skipBtn != null) skipBtn.animate().cancel();
                 if (skipBtn != null) skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
             }
-        }, 380);
-        lightUp(CarView.PART_DASH, 700, soft);
-        lightUp(CarView.PART_DOORS, 950, soft);
-        lightUp(CarView.PART_FEET, 1200, soft);
+        }, 370);
+        lightUp(CarView.PART_DASH, 300, soft);
+        lightUp(CarView.PART_DOORS, 500, soft);
+        lightUp(CarView.PART_FEET, 700, soft);
         // coloured backdrop last and slowest, like light spilling out of the car
-        ui[0].animate().alpha(1f).setStartDelay(1400).setDuration(1800).setInterpolator(soft).start();
+        ui[0].animate().alpha(1f).setStartDelay(900).setDuration(1800).setInterpolator(soft).start();
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
