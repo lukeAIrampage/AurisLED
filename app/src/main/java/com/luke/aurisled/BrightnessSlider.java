@@ -157,7 +157,8 @@ final class BrightnessSlider extends View {
         if (a == MotionEvent.ACTION_CANCEL) return true;
         if (a != MotionEvent.ACTION_DOWN && a != MotionEvent.ACTION_MOVE && a != MotionEvent.ACTION_UP) return false;
         float frac = 1f - e.getY() / getHeight();
-        int v = Math.max(1, Math.min(100, Math.round(frac * 100f)));
+        // a finger can't reach the very edge: the last 6 % at each end snap to 1 % / 100 %
+        int v = Math.max(1, Math.min(100, Math.round((frac - 0.06f) / 0.88f * 100f)));
         boolean done = a == MotionEvent.ACTION_UP;
         if (a == MotionEvent.ACTION_DOWN) {
             // tap: glide the bar to the new level

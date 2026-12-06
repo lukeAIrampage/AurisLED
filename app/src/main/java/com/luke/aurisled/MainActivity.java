@@ -46,6 +46,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private LinearLayout head, right;
     private Intro intro;
     private static boolean introPlayed = false; // once per app start (cold start)
+    private boolean firstStart = true;
+
+    private View[] uiParts() {
+        return new View[]{backdrop, head, cards, right, wheel, favBar, slider};
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -79,7 +84,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         });
         if (!introPlayed) {
             introPlayed = true;
-            intro = new Intro(this, root, carView, new View[]{backdrop, head, cards, right, wheel, favBar, slider});
+            intro = new Intro(this, root, carView, uiParts());
             intro.start();
         }
     }
@@ -490,6 +495,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
         super.onStart();
         if (hasPermissions()) ble.start();
         else askPermissions();
+        // coming back to the front (no intro video): the UI arrives with the same wave
+        if (!firstStart && intro == null) UiWave.run(uiParts());
+        firstStart = false;
     }
 
     @Override
