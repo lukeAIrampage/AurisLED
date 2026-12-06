@@ -302,8 +302,30 @@ public class MainActivity extends Activity implements BleLed.Listener {
         return t;
     }
 
+    /** Centered message over a dimmed app, fading in and out (never covers a dot you just saved). */
     private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+        final FrameLayout dim = new FrameLayout(this);
+        dim.setBackgroundColor(0x80000000);
+        dim.setAlpha(0f);
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(0xFFFFFFFF);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
+        t.setTypeface(Fonts.medium(this));
+        t.setPadding(dp(34), dp(18), dp(34), dp(18));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(0xF21B2027);
+        bg.setCornerRadius(dp(22));
+        bg.setStroke(Math.max(1, dp(1) / 2), 0x22FFFFFF);
+        t.setBackground(bg);
+        t.setElevation(dp(12));
+        dim.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(dim, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        t.setScaleX(0.96f);
+        t.setScaleY(0.96f);
+        t.animate().scaleX(1f).scaleY(1f).setDuration(280).start();
+        dim.animate().alpha(1f).setDuration(280).withEndAction(() -> dim.animate().alpha(0f).setStartDelay(1000).setDuration(380)
+                .withEndAction(() -> root.removeView(dim)).start()).start();
     }
 
     // --------------------------------------------------------------- state
@@ -496,7 +518,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (hasPermissions()) ble.start();
         else askPermissions();
         // coming back to the front (no intro video): the UI arrives with the same wave
-        if (!firstStart && intro == null) UiWave.run(uiParts());
+        if (!firstStart && intro == null) UiWave.run(uiParts(), 0.7f, carView); // 30 % faster, car fades in too
         firstStart = false;
     }
 
