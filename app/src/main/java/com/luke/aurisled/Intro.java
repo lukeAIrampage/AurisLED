@@ -218,7 +218,7 @@ final class Intro {
                         zc.setAlpha(1f);
                         for (int i = 0; i < zc.cardCount(); i++) {
                             final int ci = i;
-                            animate(800, 650L + 160L * i, new PathInterpolator(0.35f, 0f, 0.25f, 1f), new Setter() { // soft, overlapping
+                            animate(1300, 600L + 200L * i, new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f), new Setter() { // slow, even, overlapping
                                 @Override
                                 public void set(float v) {
                                     zc.setCardAlpha(ci, v);
