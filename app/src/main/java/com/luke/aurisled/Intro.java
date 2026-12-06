@@ -175,7 +175,7 @@ final class Intro {
                 if (uiStage < 1 && pos >= dur - 1600) { uiStage = 1; fadeIn(ui[3], 1200); }
                 if (uiStage < 2 && pos >= dur - 1300) { uiStage = 2; fadeIn(ui[1], 1200); }
                 if (uiStage < 3 && pos >= dur - 1000) { uiStage = 3; fadeIn(ui[2], 1200); }
-                if (pos >= dur - 400) { // start of the 0.4 s still hold: live car takes over, lights come on sooner
+                if (pos >= dur - 550) { // start of the 0.4 s still hold: live car takes over, lights come on sooner
                     handoff();
                     return;
                 }
@@ -206,11 +206,11 @@ final class Intro {
                 if (skipBtn != null) skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
             }
         }, 370);
-        lightUp(CarView.PART_DASH, 300, soft);
-        lightUp(CarView.PART_DOORS, 500, soft);
-        lightUp(CarView.PART_FEET, 700, soft);
+        lightUp(CarView.PART_DASH, 0, soft);
+        lightUp(CarView.PART_DOORS, 150, soft);
+        lightUp(CarView.PART_FEET, 300, soft);
         // coloured backdrop last and slowest, like light spilling out of the car
-        ui[0].animate().alpha(1f).setStartDelay(900).setDuration(1800).setInterpolator(soft).start();
+        ui[0].animate().alpha(1f).setStartDelay(500).setDuration(1800).setInterpolator(soft).start();
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
