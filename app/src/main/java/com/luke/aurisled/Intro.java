@@ -85,7 +85,7 @@ final class Intro {
                 if (done) return;
                 float s = videoScale(root);
                 video = new TextureView(ctx);
-                layer.addView(video, new FrameLayout.LayoutParams(Math.round(VIDEO_W * s), Math.round(VIDEO_H * s), Gravity.CENTER));
+                layer.addView(video, 0, new FrameLayout.LayoutParams(Math.round(VIDEO_W * s), Math.round(VIDEO_H * s), Gravity.CENTER)); // under the skip button
                 video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
                     @Override
                     public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int hh) {
