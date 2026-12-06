@@ -190,7 +190,7 @@ final class Intro {
         if (done || handedOff) return;
         handedOff = true;
         PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
-        carView.animate().alpha(1f).setDuration(600).setInterpolator(new PathInterpolator(0.4f, 0f, 0.6f, 1f)).start();
+        carView.animate().alpha(1f).setDuration(350).setInterpolator(new PathInterpolator(0.4f, 0f, 0.6f, 1f)).start();
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
