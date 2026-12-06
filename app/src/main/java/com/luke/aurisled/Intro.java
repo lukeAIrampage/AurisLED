@@ -202,7 +202,14 @@ final class Intro {
             try {
                 int pos = player.getCurrentPosition(), dur = player.getDuration();
                 // the car swings into the left half: UI appears over the video while it settles
-                if (uiStage < 1 && pos >= dur - 1600) { uiStage = 1; fadeIn(ui[3], 1200); }
+                if (uiStage < 1 && pos >= dur - 1600) {
+                    uiStage = 1;
+                    fadeIn(ui[3], 1200);
+                    if (skipBtn != null) { // "Pomiń" fades out as the UI fades in
+                        skipBtn.animate().cancel();
+                        skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(1200).setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f)).start();
+                    }
+                }
                 if (uiStage < 2 && pos >= dur - 1300) { uiStage = 2; fadeIn(ui[1], 1200); }
                 if (uiStage < 3 && pos >= dur - 1000) { uiStage = 3; fadeIn(ui[2], 1200); }
                 if (!lit && pos >= dur - 900) { lit = true; lightsOn(); } // lights come on while the car is still settling…
@@ -253,10 +260,7 @@ final class Intro {
             bg.start();
             anims.add(bg);
         }
-        if (skipBtn != null) {
-            skipBtn.animate().cancel();
-            skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
-        }
+
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
