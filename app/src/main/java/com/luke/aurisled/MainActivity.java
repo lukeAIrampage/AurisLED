@@ -122,8 +122,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
         android.widget.ImageView logo = new android.widget.ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher); // the app icon, in front of the title
         logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(24), dp(24));
-        llp.rightMargin = dp(8);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(32), dp(32));
+        llp.rightMargin = dp(10);
+        head.setClipChildren(false); // 32dp icon in the 30dp header row (header height drives the car's position)
         head.addView(logo, llp);
 
         TextView brand = new TextView(this);

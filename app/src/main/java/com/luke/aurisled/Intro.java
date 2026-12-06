@@ -162,6 +162,35 @@ final class Intro {
     private boolean handedOff;
     private int uiStage;
     private boolean lit;
+    private java.util.Map<Integer, float[]> path;
+
+    /** The car's measured path over the last ~1.2 s of the video (frame -> affine, video px, relative to the last frame). */
+    private void loadPath() {
+        path = new java.util.HashMap<>();
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(ctx.getResources().openRawResource(R.raw.lightpath)))) {
+            String l;
+            while ((l = r.readLine()) != null) {
+                String[] t = l.trim().split(" ");
+                if (t.length < 7) continue;
+                float[] m = new float[6];
+                for (int i = 0; i < 6; i++) m[i] = Float.parseFloat(t[i + 1]);
+                path.put(Integer.parseInt(t[0]), m);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private final android.graphics.Matrix lm = new android.graphics.Matrix();
+
+    private void followCar(int posMs) {
+        if (path == null) loadPath();
+        float[] m = path.get(Math.round(posMs * 60f / 1000f));
+        if (m == null) { carView.setLightMatrix(null); return; }
+        final float k = 390f / 1860f, px = 168f, py = 120f;
+        float e = (m[0] * px + m[1] * py + m[2] - px) / k, f = (m[3] * px + m[4] * py + m[5] - py) / k;
+        lm.setValues(new float[]{m[0], m[1], e, m[3], m[4], f, 0, 0, 1});
+        carView.setLightMatrix(lm);
+    }
 
     private void fadeIn(View v, long ms) {
         v.animate().alpha(1f).setDuration(ms).setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f)).start();
@@ -176,7 +205,8 @@ final class Intro {
                 if (uiStage < 1 && pos >= dur - 1600) { uiStage = 1; fadeIn(ui[3], 1200); }
                 if (uiStage < 2 && pos >= dur - 1300) { uiStage = 2; fadeIn(ui[1], 1200); }
                 if (uiStage < 3 && pos >= dur - 1000) { uiStage = 3; fadeIn(ui[2], 1200); }
-                if (!lit && pos >= dur - 400) { lit = true; lightsOn(); } // car has stopped: lights over the video
+                if (!lit && pos >= dur - 900) { lit = true; lightsOn(); } // lights come on while the car is still settling…
+                if (lit) followCar(pos);                                  // …and ride along with it
                 if (pos >= dur - 70) { // the video now shows exactly the PNG: plain swap
                     handoff();
                     return;
@@ -204,6 +234,7 @@ final class Intro {
     private void handoff() {
         if (done || handedOff) return;
         handedOff = true;
+        carView.setLightMatrix(null);
         if (!lit) { lit = true; lightsOn(); }
         for (int i = 1; i < ui.length; i++) if (ui[i].getAlpha() < 1f) fadeIn(ui[i], 400);
         try { if (player != null) player.pause(); } catch (Exception ignored) { }
@@ -350,6 +381,7 @@ final class Intro {
         carView.animate().cancel();
         carView.setAlpha(1f);
         carView.setBody(1f);
+        carView.setLightMatrix(null);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }

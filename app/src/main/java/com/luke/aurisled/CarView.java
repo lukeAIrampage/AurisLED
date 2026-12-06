@@ -169,6 +169,13 @@ final class CarView extends View {
     }
 
     private float body = 1f;
+    private android.graphics.Matrix lightMatrix;
+
+    /** Extra transform (in car-image units) for the light strips only; null = none. */
+    void setLightMatrix(android.graphics.Matrix m) {
+        lightMatrix = m;
+        invalidate();
+    }
 
     /** 0 = draw only the light strips (used over the intro video's last frame), 1 = normal. */
     void setBody(float b) {
@@ -223,6 +230,8 @@ final class CarView extends View {
         }
 
         if (zones != null) {
+            c.save();
+            if (lightMatrix != null) c.concat(lightMatrix); // lights ride along with the car while the intro video settles
             for (Zone z : zones) {
                 int zc = lit(z);
                 for (int part : z.parts) {
@@ -245,6 +254,7 @@ final class CarView extends View {
                     }
                 }
             }
+            c.restore();
         }
         // closed roof on top (only during the intro)
         if (roof > 0.004f) {
