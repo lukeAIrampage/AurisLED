@@ -57,7 +57,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         super.onCreate(b);
 
         // ---- Zones of the car: name, zone byte, parts of the drawing it lights.
-        zones.add(new Zone("Deska + drzwi", Zone.DASH, CarView.PART_DASH, CarView.PART_DOORS));
+        zones.add(new Zone("Deska", Zone.DASH, CarView.PART_DASH, CarView.PART_DOORS));
         zones.add(new Zone("Nogi", Zone.FEET, CarView.PART_FEET));
 
         prefs = getSharedPreferences("state", MODE_PRIVATE);
@@ -275,7 +275,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 saveFavorites();
                 favBar.invalidate();
                 pw.dismiss();
-                toast("Zamieniono");
+                toast("Zapisano ulubione ustawienie");
             }
         });
         box.addView(replace);

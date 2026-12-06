@@ -59,7 +59,8 @@ final class ZoneCards extends View {
         setLayerType(LAYER_TYPE_SOFTWARE, null);
         stroke.setStyle(Paint.Style.STROKE);
         title.setColor(0xFFFFFFFF);
-        title.setTextSize(14 * d);
+        title.setTextSize(13 * d);
+        title.setLetterSpacing(0.09f); // clean, uppercase labels
         title.setTypeface(Fonts.semibold(c));
         sub.setColor(0xA0FFFFFF);
         sub.setTextSize(12 * d);
@@ -245,7 +246,7 @@ final class ZoneCards extends View {
             }
 
             // title (wraps to two lines if needed)
-            String name = idx >= 0 ? zones.get(idx).name : "Wszystkie";
+            String name = (idx >= 0 ? zones.get(idx).name : "Wszystkie").toUpperCase(java.util.Locale.ROOT);
             float tx = r.left + 11 * d, avail = r.width() - 22 * d;
             float ty = r.top + 21 * d;
             if (title.measureText(name) > avail && name.contains(" ")) {
@@ -266,7 +267,10 @@ final class ZoneCards extends View {
             if (idx < 0) {
                 topCol = dash;
                 botCol = feet;
-                label = "Wszystko";
+                // just the split dot; the % only when both zones share it
+                boolean same = true;
+                for (Zone q : zones) same &= q.brightness == zones.get(0).brightness;
+                label = same ? zones.get(0).brightness + "%" : "";
             } else if (code == Zone.FEET) {
                 topCol = -1;
                 botCol = feet;
