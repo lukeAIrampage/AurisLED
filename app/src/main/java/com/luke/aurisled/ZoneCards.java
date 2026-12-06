@@ -174,6 +174,13 @@ final class ZoneCards extends View {
             int c2 = idx >= 0 ? zones.get(idx).color : zones.get(zones.size() - 1).color;
             float x = padX() + i * (w + gap);
             r.set(x, padTop(), x + w, getHeight() - padBottom());
+            float ca = i < cardAlpha.length ? cardAlpha[i] : 1f; // intro: cards appear one by one
+            if (ca <= 0.004f) continue;
+            int cardLayer = -1;
+            if (ca < 0.999f) {
+                big.set(r.left - 32 * d, r.top - 32 * d, r.right + 32 * d, r.bottom + 32 * d);
+                cardLayer = c.saveLayerAlpha(big, (int) (255 * ca));
+            }
 
             // resting look
                 base.setColor(0xFF14181E);
@@ -277,7 +284,19 @@ final class ZoneCards extends View {
             stroke.setColor(0x40FFFFFF);
             c.drawCircle(dx, dy, dr, stroke);
             c.drawText(label, dx + dr + 6 * d, dy + 4 * d, sub);
+            if (cardLayer >= 0) c.restoreToCount(cardLayer);
         }
+    }
+
+    private float[] cardAlpha = {1f, 1f, 1f, 1f, 1f};
+
+    void setCardAlpha(int i, float a) {
+        if (i >= 0 && i < cardAlpha.length) cardAlpha[i] = a;
+        invalidate();
+    }
+
+    int cardCount() {
+        return count();
     }
 
     @Override

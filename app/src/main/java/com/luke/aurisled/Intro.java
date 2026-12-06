@@ -206,10 +206,27 @@ final class Intro {
                     uiStage = 1;
                     // koło → presety → jasność → nagłówek → karty, one every 250 ms, each a short fade
                     ui[3].setAlpha(1f);
-                    View[] seq = ui.length >= 7 ? new View[]{ui[4], ui[5], ui[6], ui[1], ui[2]} : new View[]{ui[3], ui[1], ui[2]};
+                    View[] seq = ui.length >= 7 ? new View[]{ui[4], ui[5], ui[6], ui[1]} : new View[]{ui[3], ui[1]};
                     for (int i = 0; i < seq.length; i++) {
                         seq[i].animate().alpha(1f).setStartDelay(250L * i).setDuration(450)
                                 .setInterpolator(new PathInterpolator(0.3f, 0f, 0.2f, 1f)).start();
+                    }
+                    // zone cards: the row itself shows at once, the cards come one by one from the left
+                    if (ui[2] instanceof ZoneCards) {
+                        final ZoneCards zc = (ZoneCards) ui[2];
+                        for (int i = 0; i < zc.cardCount(); i++) zc.setCardAlpha(i, 0f);
+                        zc.setAlpha(1f);
+                        for (int i = 0; i < zc.cardCount(); i++) {
+                            final int ci = i;
+                            animate(450, 250L * (seq.length + i), new PathInterpolator(0.3f, 0f, 0.2f, 1f), new Setter() {
+                                @Override
+                                public void set(float v) {
+                                    zc.setCardAlpha(ci, v);
+                                }
+                            });
+                        }
+                    } else {
+                        ui[2].animate().alpha(1f).setStartDelay(250L * seq.length).setDuration(450).start();
                     }
                     if (skipBtn != null) { // "Pomiń" fades out as the UI fades in
                         skipBtn.animate().cancel();
@@ -368,6 +385,7 @@ final class Intro {
             public void run() {
                 removeLayer();
                 carView.setBody(1f);
+                if (ui[2] instanceof ZoneCards) for (int i = 0; i < 5; i++) ((ZoneCards) ui[2]).setCardAlpha(i, 1f);
                 for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
                 PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
                 carView.animate().alpha(1f).setDuration(600).setInterpolator(soft).start();
@@ -395,6 +413,7 @@ final class Intro {
         carView.setAlpha(1f);
         carView.setBody(1f);
         carView.setLightMatrix(null);
+        if (ui[2] instanceof ZoneCards) for (int i = 0; i < 5; i++) ((ZoneCards) ui[2]).setCardAlpha(i, 1f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }
