@@ -98,7 +98,9 @@ final class BrightnessSlider extends View {
         float rad = 16 * d; // same rounding as the zone cards
         c.drawRoundRect(rect, rad, rad, track);
 
-        float h = Math.max(rect.height() * shown / 100f, rect.height() * 0.22f);
+        // keeps moving all the way down: at 1 % the gap above the sun equals the gap below it (18 + 20 + 18 dp)
+        float minH = 56 * d;
+        float h = minH + (rect.height() - minH) * Math.max(0f, Math.min(1f, (shown - 1f) / 99f));
         fr.set(rect.left, rect.bottom - h, rect.right, rect.bottom);
         int solid = 0xFF000000 | tint;
         int faded = 0x8C000000 | tint;
