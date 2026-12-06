@@ -208,8 +208,8 @@ final class Intro {
                     ui[3].setAlpha(1f);
                     View[] seq = ui.length >= 7 ? new View[]{ui[4], ui[5], ui[6], ui[1]} : new View[]{ui[3], ui[1]};
                     for (int i = 0; i < seq.length; i++) {
-                        seq[i].animate().alpha(1f).setStartDelay(250L * i).setDuration(450)
-                                .setInterpolator(new PathInterpolator(0.3f, 0f, 0.2f, 1f)).start();
+                        seq[i].animate().alpha(1f).setStartDelay(200L * i).setDuration(1300)
+                                .setInterpolator(new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f)).start();
                     }
                     // zone cards: the row itself shows at once, the cards come one by one from the left
                     if (ui[2] instanceof ZoneCards) {
@@ -218,7 +218,7 @@ final class Intro {
                         zc.setAlpha(1f);
                         for (int i = 0; i < zc.cardCount(); i++) {
                             final int ci = i;
-                            animate(1300, 600L + 200L * i, new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f), new Setter() { // slow, even, overlapping
+                            animate(1300, 200L * (seq.length + i), new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f), new Setter() { // slow, even, overlapping
                                 @Override
                                 public void set(float v) {
                                     zc.setCardAlpha(ci, v);
@@ -269,7 +269,7 @@ final class Intro {
             public void run() {
                 for (int i = 1; i < ui.length; i++) if (ui[i].getAlpha() < 1f) fadeIn(ui[i], 400);
             }
-        }, 1400);
+        }, 2200);
         try { if (player != null) player.pause(); } catch (Exception ignored) { }
         carView.setBody(1f); // identical image over the paused video first…
         h.postDelayed(new Runnable() { // …then the video goes, so no frame is ever empty
