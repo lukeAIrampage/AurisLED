@@ -206,12 +206,18 @@ final class Intro {
         handedOff = true;
         if (!lit) { lit = true; lightsOn(); }
         for (int i = 1; i < ui.length; i++) if (ui[i].getAlpha() < 1f) fadeIn(ui[i], 400);
-        carView.setBody(1f);
         try { if (player != null) player.pause(); } catch (Exception ignored) { }
-        if (video != null) video.setVisibility(View.INVISIBLE);
+        carView.setBody(1f); // identical image over the paused video first…
+        h.postDelayed(new Runnable() { // …then the video goes, so no frame is ever empty
+            @Override
+            public void run() {
+                if (video != null) video.setVisibility(View.INVISIBLE);
+            }
+        }, 150);
         if (layer != null) {
             ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
             bg.setDuration(900);
+            bg.setStartDelay(150);
             bg.setInterpolator(new PathInterpolator(0.65f, 0f, 0.35f, 1f));
             bg.start();
             anims.add(bg);
