@@ -4,8 +4,6 @@ import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
 import android.media.MediaPlayer;
@@ -18,7 +16,6 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.TextView;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
@@ -27,15 +24,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Start-up intro:
- * video (camera rises over the car) → its last frame becomes the real car →
- * car glides into place → closed roof dissolves to glass → strips light up
- * (dash, doors, feet) → the rest of the UI fades in. Tap to skip.
+ * Start-up intro: the video plays UNDER the UI and lands the car exactly where CarView
+ * draws it. While the car settles, the right side, header and cards fade in over the video;
+ * at the end the live car crossfades over the identical last frame, strips light up
+ * (dash, doors, feet) and the coloured backdrop follows last. "Pomiń" skips.
  */
 final class Intro {
 
-    // the video's last frame: 1280×720, car 390 px tall, centred
+    // the video's last frame: 1280×720, car 189×390 with its top-left at (168,120)
     private static final float VIDEO_W = 1280, VIDEO_H = 720, VIDEO_CAR_H = 390;
+    private static final float VIDEO_CAR_X = 168, VIDEO_CAR_Y = 120;
     private static final float IMG_W = 900, IMG_H = 1860;
 
     /** Scale of the video when shown centre-cropped in the given view. */
@@ -56,7 +54,7 @@ final class Intro {
 
     private FrameLayout layer;
     private TextureView video;
-    private ImageView still;
+    private TextView skipBtn;
     private MediaPlayer player;
     private boolean done;
 
@@ -70,39 +68,57 @@ final class Intro {
     void start() {
         for (View v : ui) v.setAlpha(0f);
         carView.setAlpha(0f);
-        carView.setRoof(1f);
+        carView.setRoof(0f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 0f);
 
+        // black video layer sits above the backdrop but under the UI
         layer = new FrameLayout(ctx);
         layer.setBackgroundColor(0xFF000000);
-        layer.setClickable(true); // swallow touches during the intro (only the button skips)
-        root.addView(layer, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        layer.setClickable(true); // swallow touches on empty areas during the intro
+        root.addView(layer, 1, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         addSkipButton();
 
         root.post(new Runnable() {
             @Override
             public void run() {
-                if (done) return;
-                float s = videoScale(root);
-                video = new TextureView(ctx);
-                layer.addView(video, 0, new FrameLayout.LayoutParams(Math.round(VIDEO_W * s), Math.round(VIDEO_H * s), Gravity.CENTER)); // under the skip button
-                video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                // second post: CarView has its locked size by now
+                root.post(new Runnable() {
                     @Override
-                    public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int hh) {
-                        play(new Surface(st));
-                    }
+                    public void run() {
+                        if (done || layer == null) return;
+                        float s = videoScale(root);
+                        RectF t = new RectF();
+                        carView.getCarRect(t);
+                        int[] a = new int[2], b = new int[2];
+                        carView.getLocationInWindow(a);
+                        root.getLocationInWindow(b);
+                        float tx = a[0] - b[0] + t.left, ty = a[1] - b[1] + t.top;
+                        video = new TextureView(ctx);
+                        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(VIDEO_W * s), Math.round(VIDEO_H * s), Gravity.TOP | Gravity.START);
+                        lp.leftMargin = Math.round(tx - VIDEO_CAR_X * s);
+                        lp.topMargin = Math.round(ty - VIDEO_CAR_Y * s);
+                        lp.rightMargin = -lp.width; // allow it to hang past the edges
+                        lp.bottomMargin = -lp.height;
+                        layer.addView(video, lp);
+                        video.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                            @Override
+                            public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int hh) {
+                                play(new Surface(st));
+                            }
 
-                    @Override
-                    public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int hh) {
-                    }
+                            @Override
+                            public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int hh) {
+                            }
 
-                    @Override
-                    public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
-                        return true;
-                    }
+                            @Override
+                            public boolean onSurfaceTextureDestroyed(SurfaceTexture st) {
+                                return true;
+                            }
 
-                    @Override
-                    public void onSurfaceTextureUpdated(SurfaceTexture st) {
+                            @Override
+                            public void onSurfaceTextureUpdated(SurfaceTexture st) {
+                            }
+                        });
                     }
                 });
             }
@@ -144,12 +160,22 @@ final class Intro {
 
     // Hand off just before the very end: some players flash black when a video completes.
     private boolean handedOff;
+    private int uiStage;
+
+    private void fadeIn(View v, long ms) {
+        v.animate().alpha(1f).setDuration(ms).setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f)).start();
+    }
     private final Runnable watchEnd = new Runnable() {
         @Override
         public void run() {
             if (done || handedOff || player == null) return;
             try {
-                if (player.getCurrentPosition() >= player.getDuration() - 70) {
+                int pos = player.getCurrentPosition(), dur = player.getDuration();
+                // the car swings into the left half: UI appears over the video while it settles
+                if (uiStage < 1 && pos >= dur - 1600) { uiStage = 1; fadeIn(ui[3], 1200); }
+                if (uiStage < 2 && pos >= dur - 1300) { uiStage = 2; fadeIn(ui[1], 1200); }
+                if (uiStage < 3 && pos >= dur - 1000) { uiStage = 3; fadeIn(ui[2], 1200); }
+                if (pos >= dur - 70) {
                     player.pause();
                     handoff();
                     return;
@@ -160,96 +186,43 @@ final class Intro {
         }
     };
 
-    /** The video's last frame is replaced by the real car, which then glides into its place. */
+    /** The live car crossfades over the identical last frame, then the strips light up. */
     private void handoff() {
         if (done || handedOff) return;
         handedOff = true;
-        float carH = carHeight(root);
-        int w = Math.round(IMG_W * carH / IMG_H), hh = Math.round(carH);
-        int x0 = (root.getWidth() - w) / 2, y0 = (root.getHeight() - hh) / 2;
-
-        Bitmap closed = BitmapFactory.decodeResource(ctx.getResources(), R.drawable.car_closed);
-        still = new ImageView(ctx);
-        still.setImageBitmap(CarView.shrink(closed, w, hh));
-        still.setScaleType(ImageView.ScaleType.FIT_XY);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.TOP | Gravity.START);
-        lp.leftMargin = x0;
-        lp.topMargin = y0;
-        layer.addView(still, lp);
-        // hold the video's last frame and crossfade into the real car first
-        still.setAlpha(0f);
-        still.animate().alpha(1f).setDuration(350).setInterpolator(new PathInterpolator(0.4f, 0f, 0.6f, 1f)).start();
-        final long hold = 380;
-
-        // target: where CarView draws the car, in root coordinates
-        RectF t = new RectF();
-        carView.getCarRect(t);
-        int[] a = new int[2], b = new int[2];
-        carView.getLocationInWindow(a);
-        root.getLocationInWindow(b);
-        float tx = a[0] - b[0] + t.left, ty = a[1] - b[1] + t.top;
-
-        final float dx = tx - x0, dy = ty - y0;
+        PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
+        carView.animate().alpha(1f).setDuration(350).setInterpolator(new PathInterpolator(0.4f, 0f, 0.6f, 1f)).start();
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 if (done || layer == null) return;
                 if (video != null) video.setVisibility(View.INVISIBLE);
-                PathInterpolator glide = new PathInterpolator(0.65f, 0f, 0.35f, 1f);
-                still.animate().translationX(dx).translationY(dy).setDuration(1000).setInterpolator(glide).start();
                 ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
                 bg.setDuration(900);
-                bg.setInterpolator(glide);
+                bg.setInterpolator(new PathInterpolator(0.65f, 0f, 0.35f, 1f));
                 bg.start();
                 anims.add(bg);
+                if (skipBtn != null) skipBtn.animate().cancel();
+                if (skipBtn != null) skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
             }
-        }, hold);
-
-        h.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                afterGlide();
-            }
-        }, hold + 1020);
-    }
-
-    private void afterGlide() {
-        if (done) return;
-        carView.setAlpha(1f);
-        // let the real car draw underneath first, then remove the moving copy on top
+        }, 380);
+        lightUp(CarView.PART_DASH, 700, soft);
+        lightUp(CarView.PART_DOORS, 950, soft);
+        lightUp(CarView.PART_FEET, 1200, soft);
+        // coloured backdrop last and slowest, like light spilling out of the car
+        ui[0].animate().alpha(1f).setStartDelay(1400).setDuration(1800).setInterpolator(soft).start();
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 removeLayer();
             }
-        }, 120);
-
-        PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
-        // roof dissolves to glass
-        animate(1100, 130, soft, new Setter() {
-            @Override
-            public void set(float v) {
-                carView.setRoof(1f - v);
-            }
-        });
-        // strips light up: dash, doors, feet
-        lightUp(CarView.PART_DASH, 730, soft);
-        lightUp(CarView.PART_DOORS, 980, soft);
-        lightUp(CarView.PART_FEET, 1230, soft);
-        // UI fades in: header, cards, right side; the coloured backdrop last and slowest,
-        // like light spilling out of the car
-        long[] delays = {1080, 930, 1130, 1330};
-        long[] durations = {1800, 800, 800, 800};
-        for (int i = 0; i < ui.length; i++) {
-            int k = Math.min(i, delays.length - 1);
-            ui[i].animate().alpha(1f).setDuration(durations[k]).setStartDelay(delays[k]).setInterpolator(soft).start();
-        }
+        }, 1350);
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 done = true;
             }
-        }, 3000);
+        }, 3300);
     }
 
     private void lightUp(final int part, long delay, PathInterpolator ip) {
@@ -309,7 +282,8 @@ final class Intro {
                 FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM | android.view.Gravity.END);
         lp.rightMargin = Math.round(dp(18));
         lp.bottomMargin = Math.round(dp(16));
-        layer.addView(b, lp);
+        root.addView(b, lp); // above the UI, which fades in during the video
+        skipBtn = b;
     }
 
     /** Skip button: the intro fades out, then the app fades straight in. */
@@ -328,11 +302,12 @@ final class Intro {
             } catch (Exception ignored) {
             }
         }
+        if (skipBtn != null) skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
+        for (View v : ui) v.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
         layer.animate().alpha(0f).setDuration(400).withEndAction(new Runnable() {
             @Override
             public void run() {
                 removeLayer();
-                carView.setRoof(0f);
                 for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
                 PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
                 carView.animate().alpha(1f).setDuration(600).setInterpolator(soft).start();
@@ -352,13 +327,12 @@ final class Intro {
         h.removeCallbacksAndMessages(null);
         for (Animator a : anims) a.cancel();
         anims.clear();
-        if (still != null) still.animate().cancel();
         for (View v : ui) {
             v.animate().cancel();
             v.setAlpha(1f);
         }
+        carView.animate().cancel();
         carView.setAlpha(1f);
-        carView.setRoof(0f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }
@@ -374,6 +348,10 @@ final class Intro {
         if (layer != null) {
             root.removeView(layer);
             layer = null;
+        }
+        if (skipBtn != null) {
+            root.removeView(skipBtn);
+            skipBtn = null;
         }
     }
 }
