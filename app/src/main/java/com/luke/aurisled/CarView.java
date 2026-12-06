@@ -168,6 +168,14 @@ final class CarView extends View {
         invalidate();
     }
 
+    private float body = 1f;
+
+    /** 0 = draw only the light strips (used over the intro video's last frame), 1 = normal. */
+    void setBody(float b) {
+        body = b;
+        invalidate();
+    }
+
     void setRoof(float a) {
         roof = a;
         invalidate();
@@ -207,9 +215,11 @@ final class CarView extends View {
             c.drawOval(r, shadow);
         }
         Bitmap pic = carSized != null ? carSized : car;
-        if (pic != null) {
+        if (pic != null && body > 0.004f) {
             r.set(0, 0, IMG_W, IMG_H);
+            bmp.setAlpha((int) (255 * body));
             c.drawBitmap(pic, null, r, bmp);
+            bmp.setAlpha(255);
         }
 
         if (zones != null) {

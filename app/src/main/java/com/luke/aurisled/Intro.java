@@ -161,6 +161,7 @@ final class Intro {
     // Hand off just before the very end: some players flash black when a video completes.
     private boolean handedOff;
     private int uiStage;
+    private boolean lit;
 
     private void fadeIn(View v, long ms) {
         v.animate().alpha(1f).setDuration(ms).setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f)).start();
@@ -175,7 +176,8 @@ final class Intro {
                 if (uiStage < 1 && pos >= dur - 2100) { uiStage = 1; fadeIn(ui[3], 1200); }
                 if (uiStage < 2 && pos >= dur - 1800) { uiStage = 2; fadeIn(ui[1], 1200); }
                 if (uiStage < 3 && pos >= dur - 1500) { uiStage = 3; fadeIn(ui[2], 1200); }
-                if (pos >= dur - 900) { // start of the 0.4 s still hold: live car takes over, lights come on sooner
+                if (!lit && pos >= dur - 900) { lit = true; lightsOn(); } // car has stopped: lights over the video
+                if (pos >= dur - 70) { // the video now shows exactly the PNG: plain swap
                     handoff();
                     return;
                 }
@@ -185,44 +187,51 @@ final class Intro {
         }
     };
 
-    /** The live car crossfades over the identical last frame, then the strips light up. */
-    private void handoff() {
-        if (done || handedOff) return;
-        handedOff = true;
+    /** Car has landed: only the light strips appear, on top of the still video (which dissolves into the PNG). */
+    private void lightsOn() {
         PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
-        carView.animate().alpha(1f).setDuration(700).setInterpolator(new PathInterpolator(0.4f, 0f, 0.6f, 1f)).start();
-        h.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (done || layer == null) return;
-                try { if (player != null) player.pause(); } catch (Exception ignored) { }
-                if (video != null) video.setVisibility(View.INVISIBLE);
-                ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
-                bg.setDuration(900);
-                bg.setInterpolator(new PathInterpolator(0.65f, 0f, 0.35f, 1f));
-                bg.start();
-                anims.add(bg);
-                if (skipBtn != null) skipBtn.animate().cancel();
-                if (skipBtn != null) skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
-            }
-        }, 760);
+        carView.setBody(0f);
+        carView.animate().cancel();
+        carView.setAlpha(1f);
         lightUp(CarView.PART_DASH, 0, soft);
         lightUp(CarView.PART_DOORS, 150, soft);
         lightUp(CarView.PART_FEET, 300, soft);
         // coloured backdrop last and slowest, like light spilling out of the car
         ui[0].animate().alpha(1f).setStartDelay(500).setDuration(1800).setInterpolator(soft).start();
+    }
+
+    /** Video ends on exactly the app's PNG: show the real car body and drop the video. */
+    private void handoff() {
+        if (done || handedOff) return;
+        handedOff = true;
+        if (!lit) { lit = true; lightsOn(); }
+        for (int i = 1; i < ui.length; i++) if (ui[i].getAlpha() < 1f) fadeIn(ui[i], 400);
+        carView.setBody(1f);
+        try { if (player != null) player.pause(); } catch (Exception ignored) { }
+        if (video != null) video.setVisibility(View.INVISIBLE);
+        if (layer != null) {
+            ObjectAnimator bg = ObjectAnimator.ofArgb(layer, "backgroundColor", 0xFF000000, 0x00000000);
+            bg.setDuration(900);
+            bg.setInterpolator(new PathInterpolator(0.65f, 0f, 0.35f, 1f));
+            bg.start();
+            anims.add(bg);
+        }
+        if (skipBtn != null) {
+            skipBtn.animate().cancel();
+            skipBtn.animate().alpha(0f).setStartDelay(0).setDuration(400).start();
+        }
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 removeLayer();
             }
-        }, 1350);
+        }, 950);
         h.postDelayed(new Runnable() {
             @Override
             public void run() {
                 done = true;
             }
-        }, 3300);
+        }, 2500);
     }
 
     private void lightUp(final int part, long delay, PathInterpolator ip) {
@@ -308,6 +317,7 @@ final class Intro {
             @Override
             public void run() {
                 removeLayer();
+                carView.setBody(1f);
                 for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
                 PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
                 carView.animate().alpha(1f).setDuration(600).setInterpolator(soft).start();
@@ -333,6 +343,7 @@ final class Intro {
         }
         carView.animate().cancel();
         carView.setAlpha(1f);
+        carView.setBody(1f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }
