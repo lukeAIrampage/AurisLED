@@ -211,6 +211,21 @@ final class Intro {
                         seq[i].animate().alpha(1f).setStartDelay(200L * i).setDuration(1300)
                                 .setInterpolator(new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f)).start();
                     }
+                    // preset dots: one by one from the left; the last finishes together with the "Wszystkie" card
+                    if (ui.length >= 7 && ui[5] instanceof FavoritesBar) {
+                        final FavoritesBar fb = (FavoritesBar) ui[5];
+                        final int n = fb.dotCount();
+                        for (int i = 0; i < n; i++) fb.setDotAlpha(i, 0f);
+                        for (int i = 0; i < n; i++) {
+                            final int di = i;
+                            animate(1300, 200L + Math.round(i * 1000f / Math.max(1, n - 1)), new PathInterpolator(0.45f, 0.05f, 0.55f, 0.95f), new Setter() {
+                                @Override
+                                public void set(float v) {
+                                    fb.setDotAlpha(di, v);
+                                }
+                            });
+                        }
+                    }
                     // zone cards: the row itself shows at once, the cards come one by one from the left
                     if (ui[2] instanceof ZoneCards) {
                         final ZoneCards zc = (ZoneCards) ui[2];
@@ -386,6 +401,7 @@ final class Intro {
                 removeLayer();
                 carView.setBody(1f);
                 if (ui[2] instanceof ZoneCards) for (int i = 0; i < 5; i++) ((ZoneCards) ui[2]).setCardAlpha(i, 1f);
+                if (ui.length >= 7 && ui[5] instanceof FavoritesBar) for (int i = 0; i < 10; i++) ((FavoritesBar) ui[5]).setDotAlpha(i, 1f);
                 for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
                 PathInterpolator soft = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
                 carView.animate().alpha(1f).setDuration(600).setInterpolator(soft).start();
@@ -414,6 +430,7 @@ final class Intro {
         carView.setBody(1f);
         carView.setLightMatrix(null);
         if (ui[2] instanceof ZoneCards) for (int i = 0; i < 5; i++) ((ZoneCards) ui[2]).setCardAlpha(i, 1f);
+        if (ui.length >= 7 && ui[5] instanceof FavoritesBar) for (int i = 0; i < 10; i++) ((FavoritesBar) ui[5]).setDotAlpha(i, 1f);
         for (int p = 0; p < 3; p++) carView.setPartLevel(p, 1f);
         removeLayer();
     }

@@ -106,6 +106,10 @@ final class FavoritesBar extends View {
         float cy = getHeight() / 2f;
         for (int i = 0; i < slots(); i++) {
             float cx = slotCenter(i);
+            float da = i < dotAlpha.length ? dotAlpha[i] : 1f; // intro: dots appear one by one
+            if (da <= 0.004f) continue;
+            int dotLayer = -1;
+            if (da < 0.999f) dotLayer = c.saveLayerAlpha(cx - rad - 4 * d, cy - rad - 4 * d, cx + rad + 4 * d, cy + rad + 4 * d, (int) (255 * da));
             if (isAdd(i)) {
                 ring.setColor(0x40FFFFFF);
                 c.drawCircle(cx, cy, rad - d, ring);
@@ -131,7 +135,19 @@ final class FavoritesBar extends View {
                 ring.setColor(0x30FFFFFF);
                 c.drawCircle(cx, cy, rad - d, ring);
             }
+            if (dotLayer >= 0) c.restoreToCount(dotLayer);
         }
+    }
+
+    private final float[] dotAlpha = {1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f};
+
+    void setDotAlpha(int i, float a) {
+        if (i >= 0 && i < dotAlpha.length) dotAlpha[i] = a;
+        invalidate();
+    }
+
+    int dotCount() {
+        return slots();
     }
 
     private final Runnable longPress = new Runnable() {
