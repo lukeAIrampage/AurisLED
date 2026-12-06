@@ -10,8 +10,8 @@ android {
         applicationId 'com.luke.aurisled'
         minSdk 26
         targetSdk 34
-        versionCode 47
-        versionName '47.0'
+        versionCode 48
+        versionName '48.0'
     }
 
     // Fixed signing key, so every new build installs over the old one
