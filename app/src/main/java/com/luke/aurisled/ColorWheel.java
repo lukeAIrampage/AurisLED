@@ -132,22 +132,56 @@ final class ColorWheel extends View {
                 if (dist > r + 30 * d) return false;
                 if (anim != null) anim.cancel();
                 dragging = true;
-                update(dx, dy, dist, false);
+                moved = false;
+                downX = e.getX();
+                downY = e.getY();
+                glideTo(dx, dy, dist); // a tap glides there, same feel as the brightness bar
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (!dragging) return false;
+                if (!moved) {
+                    if (Math.hypot(e.getX() - downX, e.getY() - downY) < 8 * d) return true;
+                    moved = true; // a real drag: follow the finger
+                    if (anim != null) anim.cancel();
+                }
                 update(dx, dy, dist, false);
                 return true;
             case MotionEvent.ACTION_UP:
                 if (!dragging) return false;
                 dragging = false;
-                update(dx, dy, dist, true);
+                if (moved) update(dx, dy, dist, true); // a tap: the glide finishes on its own
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 dragging = false;
                 return true;
         }
         return false;
+    }
+
+    private boolean moved;
+    private float downX, downY;
+
+    private void glideTo(float dx, float dy, float dist) {
+        float a = (float) Math.toDegrees(Math.atan2(dy, dx));
+        if (a < 0) a += 360f;
+        float ts = Math.min(1f, dist / Math.max(1f, r - 22 * d));
+        if (ts > 0.93f) ts = 1f;
+        final float fh = hue, fs = sat, tsF = ts;
+        float diff = ((a - fh + 540f) % 360f) - 180f;
+        final float dh = (fs < 0.02f) ? 0f : diff;
+        if (fs < 0.02f) hue = a;
+        final float fh2 = hue;
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(Anim.ms(320));
+        anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        anim.addUpdateListener(v -> {
+            float t = (float) v.getAnimatedValue();
+            hue = (fh2 + dh * t + 360f) % 360f;
+            sat = fs + (tsF - fs) * t;
+            invalidate();
+            if (listener != null) listener.onColor(current(), t >= 1f);
+        });
+        anim.start();
     }
 
     private void update(float dx, float dy, float dist, boolean done) {
