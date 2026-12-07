@@ -116,7 +116,9 @@ final class Backdrop extends View {
         if (!glow) return;
         p.setAlpha(255);
         // on a picture the glow adds light (screen) instead of tinting it, so a warm leather doesn't turn grey under cyan light
-        p.setXfermode(bitmap(mode) != null ? SCREEN : null);
+        boolean pic = bitmap(mode) != null;
+        p.setXfermode(pic ? SCREEN : null);
+        p.setAlpha(pic ? 140 : 255); // softer on a texture: the material keeps its own colour
         p.setShader(new RadialGradient(w * .2f, h * .58f, h * .62f, 0x21000000 | a, a & 0xFFFFFF, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(new RadialGradient(w * .2f, h * .3f, h * .5f, 0x1F000000 | b, b & 0xFFFFFF, Shader.TileMode.CLAMP));
