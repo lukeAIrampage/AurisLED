@@ -397,6 +397,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         slider.setValue(z.brightness);
         slider.setTint(z.color);
         carView.setSelected(selected);
+        carView.invalidate(); // brightness / colour changed: the lights in the drawing follow
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
     }

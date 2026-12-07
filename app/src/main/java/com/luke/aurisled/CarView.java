@@ -229,6 +229,7 @@ final class CarView extends View {
             bmp.setAlpha(255);
         }
 
+        boolean easing = stepBrightness();
         if (zones != null) {
             c.save();
             if (lightMatrix != null) c.concat(lightMatrix); // lights ride along with the car while the intro video settles
@@ -266,6 +267,7 @@ final class CarView extends View {
             }
         }
         c.restore();
+        if (easing) postInvalidateOnAnimation(); // lights still dimming / brightening
     }
 
     private void drawRing(Canvas c, int zi, float alpha) {
@@ -297,9 +299,28 @@ final class CarView extends View {
         return Color.rgb((int) (((c >> 16) & 0xFF) * k), (int) (((c >> 8) & 0xFF) * k), (int) ((c & 0xFF) * k));
     }
 
-    /** Zone color at its brightness, never fully dark so it stays visible. */
-    private static int lit(Zone z) {
-        float k = 0.3f + 0.7f * (z.brightness / 100f);
+    // brightness the drawing shows per zone: eases toward the real value (instant when UI animation is off)
+    private final java.util.IdentityHashMap<Zone, Float> shownBr = new java.util.IdentityHashMap<>();
+
+    /** Moves every zone's shown brightness one frame closer; true while still on its way. */
+    private boolean stepBrightness() {
+        if (zones == null) return false;
+        boolean moving = false;
+        for (Zone z : zones) {
+            float target = z.brightness;
+            Float cur = shownBr.get(z);
+            float v = cur == null || !Anim.on ? target : cur + (target - cur) * 0.2f;
+            if (Math.abs(target - v) < 0.4f) v = target;
+            else moving = true;
+            shownBr.put(z, v);
+        }
+        return moving;
+    }
+
+    /** Zone color at its (shown) brightness, never fully dark so it stays visible. */
+    private int lit(Zone z) {
+        Float b = shownBr.get(z);
+        float k = 0.3f + 0.7f * ((b != null ? b : z.brightness) / 100f);
         return Color.rgb((int) (((z.color >> 16) & 0xFF) * k), (int) (((z.color >> 8) & 0xFF) * k), (int) ((z.color & 0xFF) * k));
     }
 
