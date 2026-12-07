@@ -1,16 +1,35 @@
 package com.luke.aurisled;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.Shader;
 import android.view.View;
+import android.view.animation.PathInterpolator;
 
-/** Dark cabin background with a faint glow of the zone colors, like light spilling into the car. */
+/**
+ * Cabin background: plain dark (REGULAR) or a picture (CARBON, ORZECH), with a faint glow
+ * of the zone colors on top, like light spilling into the car.
+ */
 final class Backdrop extends View {
+    static final int REGULAR = 0, CARBON = 1, WALNUT = 2;
+    static final String[] NAMES = {"REGULAR", "CARBON", "ORZECH"};
+    private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut};
+    private static final Bitmap[] CACHE = new Bitmap[3];
+
     private int a = 0xFFFFFF, b = 0xFFFFFF;
+    private int mode = REGULAR, prev = -1;
+    private float mix = 1f; // 0 = previous background, 1 = current
+    private boolean glow = true;
+    private ValueAnimator anim;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint img = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final Rect src = new Rect(), dst = new Rect();
 
     Backdrop(Context c) {
         super(c);
@@ -22,14 +41,83 @@ final class Backdrop extends View {
         invalidate();
     }
 
+    /** Small preview tiles in the settings menu: background only, no colored glow. */
+    void setGlow(boolean on) {
+        glow = on;
+        invalidate();
+    }
+
+    int mode() {
+        return mode;
+    }
+
+    void setMode(int m, boolean animate) {
+        if (m < 0 || m > 2) m = REGULAR;
+        if (m == mode) return;
+        if (anim != null) anim.cancel();
+        prev = mode;
+        mode = m;
+        if (!animate) {
+            mix = 1f;
+            prev = -1;
+            invalidate();
+            return;
+        }
+        mix = 0f;
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(650);
+        anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        anim.addUpdateListener(v -> {
+            mix = (float) v.getAnimatedValue();
+            if (mix >= 1f) prev = -1;
+            invalidate();
+        });
+        anim.start();
+    }
+
+    private Bitmap bitmap(int m) {
+        if (RES[m] == 0) return null;
+        if (CACHE[m] == null) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            CACHE[m] = BitmapFactory.decodeResource(getResources(), RES[m], o);
+        }
+        return CACHE[m];
+    }
+
+    /** Picture scaled to cover the view (center crop), or the plain dark cabin. */
+    private void drawBase(Canvas c, int m, int alpha) {
+        int w = getWidth(), h = getHeight();
+        Bitmap bm = bitmap(m);
+        if (bm == null) {
+            p.setShader(null);
+            p.setColor(0xFF0A0C10);
+            p.setAlpha(alpha);
+            c.drawRect(0, 0, w, h, p);
+            return;
+        }
+        float s = Math.max(w / (float) bm.getWidth(), h / (float) bm.getHeight());
+        int sw = Math.round(w / s), sh = Math.round(h / s);
+        int sx = (bm.getWidth() - sw) / 2, sy = (bm.getHeight() - sh) / 2;
+        src.set(sx, sy, sx + sw, sy + sh);
+        dst.set(0, 0, w, h);
+        img.setAlpha(alpha);
+        c.drawBitmap(bm, src, dst, img);
+    }
+
     @Override
     protected void onDraw(Canvas c) {
-        c.drawColor(0xFF0A0C10);
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
+        c.drawColor(0xFF000000);
+        if (prev >= 0 && mix < 1f) drawBase(c, prev, 255);
+        drawBase(c, mode, Math.round(255 * mix));
+        if (!glow) return;
+        p.setAlpha(255);
         p.setShader(new RadialGradient(w * .2f, h * .58f, h * .62f, 0x21000000 | a, a & 0xFFFFFF, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(new RadialGradient(w * .2f, h * .3f, h * .5f, 0x1F000000 | b, b & 0xFFFFFF, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
+        p.setShader(null);
     }
 }

@@ -44,12 +44,14 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private GradientDrawable statusDot;
     private FrameLayout root;
     private LinearLayout head, right;
+    private FrameLayout wheelBox; // the wheel with the settings gear in its top-right corner
+    private Settings.Gear gear;
     private Intro intro;
     private static boolean introPlayed = false; // once per app start (cold start)
     private boolean firstStart = true;
 
     private View[] uiParts() {
-        return new View[]{backdrop, head, cards, right, wheel, favBar, slider};
+        return new View[]{backdrop, head, cards, right, wheelBox, favBar, slider};
     }
 
     @Override
@@ -102,6 +104,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
         backdrop = new Backdrop(this);
+        backdrop.setMode(prefs.getInt("bg", Backdrop.REGULAR), false);
         root.addView(backdrop, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout row = new LinearLayout(this);
@@ -209,7 +212,17 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 applyColor(rgb, done);
             }
         });
-        col.addView(wheel, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        wheelBox = new FrameLayout(this);
+        wheelBox.addView(wheel, new FrameLayout.LayoutParams(MATCH, MATCH));
+        gear = new Settings.Gear(this);
+        gear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSettings();
+            }
+        });
+        wheelBox.addView(gear, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP | Gravity.END));
+        col.addView(wheelBox, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         favBar = new FavoritesBar(this);
         favBar.setZones(zones);
@@ -250,6 +263,21 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
         setContentView(root);
         onStatus(BleLed.OFF, "Uruchamiam…");
+    }
+
+    private void openSettings() {
+        Settings.show(this, root, gear, backdrop.mode(), prefs.getBoolean("uianim", true), new Settings.Listener() {
+            @Override
+            public void onBackground(int mode) {
+                backdrop.setMode(mode, true);
+                prefs.edit().putInt("bg", mode).apply();
+            }
+
+            @Override
+            public void onUiAnimation(boolean on) {
+                prefs.edit().putBoolean("uianim", on).apply();
+            }
+        });
     }
 
     private void showFavMenu(final int slot, float centerX) {
@@ -518,7 +546,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (hasPermissions()) ble.start();
         else askPermissions();
         // coming back to the front (no intro video): the UI arrives with the same wave
-        if (!firstStart && intro == null) UiWave.run(uiParts(), 0.7f, carView); // 30 % faster, car fades in too
+        if (!firstStart && intro == null && prefs.getBoolean("uianim", true)) UiWave.run(uiParts(), 0.7f, carView); // 30 % faster, car fades in too
         firstStart = false;
     }
 
