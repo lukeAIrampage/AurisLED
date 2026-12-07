@@ -135,6 +135,12 @@ final class ColorWheel extends View {
                 moved = false;
                 downX = e.getX();
                 downY = e.getY();
+                if (e.getEventTime() - lastTap < 300) { // double tap: dead centre, perfect white
+                    lastTap = 0;
+                    glideToWhite();
+                    return true;
+                }
+                lastTap = e.getEventTime();
                 glideTo(dx, dy, dist); // a tap glides there, same feel as the brightness bar
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -159,6 +165,21 @@ final class ColorWheel extends View {
     }
 
     private boolean moved;
+    private long lastTap;
+
+    private void glideToWhite() {
+        final float fs = sat;
+        anim = ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(Anim.ms(420));
+        anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        anim.addUpdateListener(v -> {
+            float t = (float) v.getAnimatedValue();
+            sat = fs * (1f - t);
+            invalidate();
+            if (listener != null) listener.onColor(t >= 1f ? 0xFFFFFF : current(), t >= 1f);
+        });
+        anim.start();
+    }
     private float downX, downY;
 
     private void glideTo(float dx, float dy, float dist) {
