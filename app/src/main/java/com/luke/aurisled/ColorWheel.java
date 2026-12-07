@@ -115,8 +115,9 @@ final class ColorWheel extends View {
         c.drawCircle(cx, cy, r + 1 * d, rim);                // metallic rim, brighter at the top
         c.drawCircle(cx, cy, r + 6.5f * d, outerLine);       // faint outer edge of the dark ring
         double a = Math.toRadians(hue);
-        float kx = cx + (float) Math.cos(a) * sat * r;
-        float ky = cy + (float) Math.sin(a) * sat * r;
+        float kr = Math.max(0f, r - 22 * d); // the knob stays fully inside, so the wheel's edge is never covered
+        float kx = cx + (float) Math.cos(a) * sat * kr;
+        float ky = cy + (float) Math.sin(a) * sat * kr;
         c.drawCircle(kx, ky, 20 * d, knob);
         knobFill.setColor(0xFF000000 | current());
         c.drawCircle(kx, ky, 15 * d, knobFill);
@@ -153,7 +154,7 @@ final class ColorWheel extends View {
         float a = (float) Math.toDegrees(Math.atan2(dy, dx));
         if (a < 0) a += 360f;
         hue = a;
-        sat = Math.min(1f, dist / r);
+        sat = Math.min(1f, dist / Math.max(1f, r - 22 * d)); // same scale the knob is drawn at
         if (sat > 0.93f) sat = 1f;
         invalidate();
         if (listener != null) listener.onColor(current(), done);
