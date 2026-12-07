@@ -166,7 +166,7 @@ final class BrightnessSlider extends View {
             // tap: glide the bar to the new level
             moved = false;
             value = v;
-            easeShownTo(v, 320);
+            easeShownTo(v, 420);
             if (listener != null) listener.onBrightness(value, false);
             return true;
         }

@@ -172,7 +172,7 @@ final class ColorWheel extends View {
         if (fs < 0.02f) hue = a;
         final float fh2 = hue;
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(Anim.ms(320));
+        anim.setDuration(Anim.ms(420));
         anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
         anim.addUpdateListener(v -> {
             float t = (float) v.getAnimatedValue();
