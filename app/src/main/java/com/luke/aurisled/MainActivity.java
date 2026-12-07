@@ -151,6 +151,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
         b2.leftMargin = dp(5);
         head.addView(brand2, b2);
 
+        View.OnClickListener about = v -> showAbout();
+        logo.setOnClickListener(about);
+        brand.setOnClickListener(about);
+        brand2.setOnClickListener(about);
+
         status = new TextView(this);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         status.setTextColor(0xB0FFFFFF);
@@ -281,6 +286,47 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 cards.refreshAnim();
             }
         });
+    }
+
+    /** Tap the logo or the name: a small card with the copyright, styled like the other pop-ups. Tap anywhere to close. */
+    private void showAbout() {
+        final FrameLayout dim = new FrameLayout(this);
+        dim.setBackgroundColor(0x99000000);
+        dim.setAlpha(0f);
+        dim.setClickable(true);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(40), dp(22), dp(40), dp(20));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xF21B2027);
+        bg.setCornerRadius(dp(20));
+        bg.setStroke(Math.max(1, dp(1) / 2), 0x22FFFFFF);
+        card.setBackground(bg);
+        card.setElevation(dp(16));
+        TextView name = new TextView(this);
+        android.text.SpannableString ss = new android.text.SpannableString("Auris LED");
+        ss.setSpan(new android.text.style.ForegroundColorSpan(0xFF8F99A6), 6, 9, 0);
+        name.setText(ss);
+        name.setTextColor(0xFFFFFFFF);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        name.setTypeface(Fonts.semibold(this));
+        card.addView(name);
+        TextView copy = new TextView(this);
+        copy.setText("\u00A9 2026 Bobas");
+        copy.setTextColor(0xA0FFFFFF);
+        copy.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        copy.setTypeface(Fonts.regular(this));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(WRAP, WRAP);
+        clp.topMargin = dp(6);
+        card.addView(copy, clp);
+        dim.addView(card, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(dim, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        card.setScaleX(0.96f);
+        card.setScaleY(0.96f);
+        card.animate().scaleX(1f).scaleY(1f).setDuration(Anim.ms(260)).start();
+        dim.animate().alpha(1f).setDuration(Anim.ms(260)).start();
+        dim.setOnClickListener(v -> dim.animate().alpha(0f).setDuration(Anim.ms(220)).withEndAction(() -> root.removeView(dim)).start());
     }
 
     private void showFavMenu(final int slot, float centerX) {
