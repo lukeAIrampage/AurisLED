@@ -89,7 +89,7 @@ final class ColorWheel extends View {
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         cx = w / 2f;
         cy = h / 2f;
-        r = Math.max(1f, Math.min(w, h) / 2f - 22 * d);
+        r = Math.max(1f, Math.min(w, h) / 2f - 44 * d); // smaller wheel: room to breathe + a bezel later
         int[] cols = new int[13];
         for (int i = 0; i < 13; i++) cols[i] = Color.HSVToColor(new float[]{(i * 30) % 360, 1f, 1f});
         hues.setShader(new SweepGradient(cx, cy, cols, null));
