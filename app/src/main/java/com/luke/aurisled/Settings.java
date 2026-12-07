@@ -178,7 +178,7 @@ final class Settings {
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTypeface(Fonts.semibold(c));
-        t.setLetterSpacing(0.05f); // same as the zone cards
+        t.setLetterSpacing(0.01f); // same as the zone cards
         return t;
     }
 
