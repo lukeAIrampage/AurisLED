@@ -68,6 +68,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             z.brightness = prefs.getInt("b_" + z.code, 100);
         }
         loadFavorites();
+        Anim.on = prefs.getBoolean("uianim", true);
         selected = prefs.getInt("selected", -1);
         if (selected >= zones.size()) selected = -1;
 
@@ -276,6 +277,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
             @Override
             public void onUiAnimation(boolean on) {
                 prefs.edit().putBoolean("uianim", on).apply();
+                Anim.on = on;
+                cards.refreshAnim();
             }
         });
     }
@@ -351,8 +354,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
         root.addView(dim, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         t.setScaleX(0.96f);
         t.setScaleY(0.96f);
-        t.animate().scaleX(1f).scaleY(1f).setDuration(280).start();
-        dim.animate().alpha(1f).setDuration(280).withEndAction(() -> dim.animate().alpha(0f).setStartDelay(1000).setDuration(380)
+        t.animate().scaleX(1f).scaleY(1f).setDuration(Anim.ms(280)).start();
+        dim.animate().alpha(1f).setDuration(Anim.ms(280)).withEndAction(() -> dim.animate().alpha(0f).setStartDelay(1000).setDuration(Anim.ms(380))
                 .withEndAction(() -> root.removeView(dim)).start()).start();
     }
 

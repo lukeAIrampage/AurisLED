@@ -119,7 +119,7 @@ final class CarView extends View {
         selected = index;
         if (fader != null) fader.cancel();
         fader = ValueAnimator.ofFloat(0f, 1f);
-        fader.setDuration(450);
+        fader.setDuration(Anim.ms(450));
         fader.setInterpolator(new AccelerateDecelerateInterpolator());
         fader.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override

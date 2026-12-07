@@ -65,7 +65,7 @@ final class Backdrop extends View {
         }
         mix = 0f;
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(650);
+        anim.setDuration(Anim.ms(650));
         anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
         anim.addUpdateListener(v -> {
             mix = (float) v.getAnimatedValue();

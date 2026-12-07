@@ -140,7 +140,7 @@ final class Settings {
             on = v;
             if (anim != null) anim.cancel();
             anim = ValueAnimator.ofFloat(t, on ? 1f : 0f);
-            anim.setDuration(260);
+            anim.setDuration(Anim.ms(260));
             anim.setInterpolator(SOFT);
             anim.addUpdateListener(a -> {
                 t = (float) a.getAnimatedValue();
@@ -273,9 +273,9 @@ final class Settings {
 
         card.setScaleX(0.96f);
         card.setScaleY(0.96f);
-        card.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(SOFT).start();
-        dim.animate().alpha(1f).setDuration(260).setInterpolator(SOFT).start();
-        dim.setOnClickListener(v -> dim.animate().alpha(0f).setDuration(220).setInterpolator(SOFT)
+        card.animate().scaleX(1f).scaleY(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
+        dim.animate().alpha(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
+        dim.setOnClickListener(v -> dim.animate().alpha(0f).setDuration(Anim.ms(220)).setInterpolator(SOFT)
                 .withEndAction(() -> root.removeView(dim)).start());
     }
 

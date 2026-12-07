@@ -71,7 +71,7 @@ final class BrightnessSlider extends View {
         if (anim != null) anim.cancel();
         value = target;
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration(550);
+        anim.setDuration(Anim.ms(550));
         anim.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
         anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
@@ -139,7 +139,7 @@ final class BrightnessSlider extends View {
         if (follow != null) follow.cancel();
         final float from = shown;
         follow = ValueAnimator.ofFloat(0f, 1f);
-        follow.setDuration(ms);
+        follow.setDuration(Anim.ms(ms));
         follow.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
         follow.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override

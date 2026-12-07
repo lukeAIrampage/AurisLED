@@ -97,7 +97,7 @@ final class ZoneCards extends View {
         selected = i;
         if (fader != null) fader.cancel();
         fader = ValueAnimator.ofFloat(0f, 1f);
-        fader.setDuration(550);
+        fader.setDuration(Anim.ms(550));
         fader.setInterpolator(new AccelerateDecelerateInterpolator());
         fader.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
@@ -140,6 +140,18 @@ final class ZoneCards extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        refreshAnim();
+    }
+
+    /** Breathing edge only while UI animation is on; otherwise it stays still at half strength. */
+    void refreshAnim() {
+        if (pulser != null) pulser.cancel();
+        pulser = null;
+        if (!Anim.on) {
+            pulse = 0.5f;
+            invalidate();
+            return;
+        }
         pulser = ValueAnimator.ofFloat(0f, 1f);
         pulser.setDuration(2000);
         pulser.setRepeatMode(ValueAnimator.REVERSE);
