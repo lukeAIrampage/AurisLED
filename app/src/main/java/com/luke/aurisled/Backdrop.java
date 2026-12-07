@@ -30,6 +30,7 @@ final class Backdrop extends View {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint img = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final Rect src = new Rect(), dst = new Rect();
+    private static final android.graphics.PorterDuffXfermode SCREEN = new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN);
 
     Backdrop(Context c) {
         super(c);
@@ -114,10 +115,13 @@ final class Backdrop extends View {
         drawBase(c, mode, Math.round(255 * mix));
         if (!glow) return;
         p.setAlpha(255);
+        // on a picture the glow adds light (screen) instead of tinting it, so a warm leather doesn't turn grey under cyan light
+        p.setXfermode(bitmap(mode) != null ? SCREEN : null);
         p.setShader(new RadialGradient(w * .2f, h * .58f, h * .62f, 0x21000000 | a, a & 0xFFFFFF, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(new RadialGradient(w * .2f, h * .3f, h * .5f, 0x1F000000 | b, b & 0xFFFFFF, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         p.setShader(null);
+        p.setXfermode(null);
     }
 }
