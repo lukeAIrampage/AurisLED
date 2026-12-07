@@ -17,10 +17,10 @@ import android.view.animation.PathInterpolator;
  * of the zone colors on top, like light spilling into the car.
  */
 final class Backdrop extends View {
-    static final int REGULAR = 0, CARBON = 1, WALNUT = 2;
-    static final String[] NAMES = {"REGULAR", "CARBON", "ORZECH"};
-    private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut};
-    private static final Bitmap[] CACHE = new Bitmap[3];
+    static final int REGULAR = 0, CARBON = 1, WALNUT = 2, LEATHER = 3, COUNT = 4;
+    static final String[] NAMES = {"REGULAR", "CARBON", "ORZECH", "SKÓRA"};
+    private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather};
+    private static final Bitmap[] CACHE = new Bitmap[COUNT];
 
     private int a = 0xFFFFFF, b = 0xFFFFFF;
     private int mode = REGULAR, prev = -1;
@@ -52,7 +52,7 @@ final class Backdrop extends View {
     }
 
     void setMode(int m, boolean animate) {
-        if (m < 0 || m > 2) m = REGULAR;
+        if (m < 0 || m >= COUNT) m = REGULAR;
         if (m == mode) return;
         if (anim != null) anim.cancel();
         prev = mode;

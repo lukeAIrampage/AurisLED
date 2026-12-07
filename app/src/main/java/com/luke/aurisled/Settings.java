@@ -208,10 +208,10 @@ final class Settings {
         tlp.topMargin = dp(c, 10);
         card.addView(tiles, tlp);
 
-        final GradientDrawable[] frames = new GradientDrawable[3];
-        final TextView[] names = new TextView[3];
+        final GradientDrawable[] frames = new GradientDrawable[Backdrop.COUNT];
+        final TextView[] names = new TextView[Backdrop.COUNT];
         final int[] sel = {bgMode};
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < Backdrop.COUNT; i++) {
             final int m = i;
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);
