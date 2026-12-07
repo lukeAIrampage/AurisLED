@@ -95,10 +95,15 @@ final class Settings {
         }
     }
 
-    /** iOS-style switch, white knob, green-free: the track lights up in soft white. */
+    /** Switch whose knob is drawn like a preset dot: green when on, grey when off. */
     static final class Toggle extends View {
+        private static final int ON = 0xFF3DDC84, OFF = 0xFF6B7280;
         private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint trackLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint shine = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.animation.ArgbEvaluator argb = new android.animation.ArgbEvaluator();
         private final RectF r = new RectF();
         private final float d;
         private float t; // 0 off … 1 on
@@ -112,8 +117,14 @@ final class Settings {
             this.on = on;
             t = on ? 1f : 0f;
             setLayerType(LAYER_TYPE_SOFTWARE, null);
-            knob.setColor(0xFFFFFFFF);
-            knob.setShadowLayer(3 * d, 0, 1.5f * d, 0x66000000);
+            track.setColor(0xFF12161C);
+            trackLine.setStyle(Paint.Style.STROKE);
+            trackLine.setStrokeWidth(d);
+            trackLine.setColor(0x1AFFFFFF);
+            fill.setShadowLayer(5 * d, 0, 3 * d, 0x80000000);
+            ring.setStyle(Paint.Style.STROKE);
+            ring.setStrokeWidth(2 * d);
+            ring.setColor(0x30FFFFFF);
             setOnClickListener(v -> set(!this.on));
         }
 
@@ -129,7 +140,7 @@ final class Settings {
             on = v;
             if (anim != null) anim.cancel();
             anim = ValueAnimator.ofFloat(t, on ? 1f : 0f);
-            anim.setDuration(240);
+            anim.setDuration(260);
             anim.setInterpolator(SOFT);
             anim.addUpdateListener(a -> {
                 t = (float) a.getAnimatedValue();
@@ -141,16 +152,19 @@ final class Settings {
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = 50 * d, h = 30 * d;
+            float w = 58 * d, h = 34 * d;
             float x = (getWidth() - w) / 2f, y = (getHeight() - h) / 2f;
             r.set(x, y, x + w, y + h);
-            int a = Math.round(0x26 + (0xE6 - 0x26) * t);
-            track.setColor((a << 24) | (t > .5f ? 0xEAF0F6 : 0xFFFFFF));
             c.drawRoundRect(r, h / 2, h / 2, track);
-            float kr = h / 2 - 3 * d;
-            float kx = x + h / 2 + (w - h) * t;
-            knob.setColor(t > .5f ? 0xFF0D1014 : 0xFFFFFFFF);
-            c.drawCircle(kx, y + h / 2, kr, knob);
+            c.drawRoundRect(r, h / 2, h / 2, trackLine);
+            float kr = h / 2 - 4 * d;
+            float kx = x + h / 2 + (w - h) * t, ky = y + h / 2;
+            fill.setColor((int) argb.evaluate(t, OFF, ON));
+            c.drawCircle(kx, ky, kr, fill);
+            shine.setShader(new android.graphics.RadialGradient(kx - kr * 0.3f, ky - kr * 0.4f, kr * 0.9f,
+                    0x55FFFFFF, 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(kx, ky, kr, shine);
+            c.drawCircle(kx, ky, kr - d, ring);
         }
     }
 
@@ -163,12 +177,12 @@ final class Settings {
         t.setText(s);
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTypeface(Fonts.medium(c));
-        t.setLetterSpacing(0.08f);
+        t.setTypeface(Fonts.semibold(c));
+        t.setLetterSpacing(0.05f); // same as the zone cards
         return t;
     }
 
-    /** Dimmed screen with the menu card under the gear. Tap outside to close. */
+    /** Dimmed screen with the menu card in the middle. Tap outside to close. */
     static void show(final Context c, final FrameLayout root, View gear, int bgMode, boolean uiAnim, final Listener l) {
         final FrameLayout dim = new FrameLayout(c);
         dim.setBackgroundColor(0x99000000);
@@ -249,28 +263,17 @@ final class Settings {
         row.addView(an, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         final Toggle tg = new Toggle(c, uiAnim);
         tg.setOnChange(() -> l.onUiAnimation(tg.isOn()));
-        row.addView(tg, new LinearLayout.LayoutParams(dp(c, 60), dp(c, 44)));
+        row.addView(tg, new LinearLayout.LayoutParams(dp(c, 66), dp(c, 44)));
         card.addView(row);
 
-        // card hangs under the gear, right edges aligned
-        int[] g = new int[2], r = new int[2];
-        gear.getLocationInWindow(g);
-        root.getLocationInWindow(r);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END);
-        lp.topMargin = g[1] - r[1] + gear.getHeight() + dp(c, 4);
-        lp.rightMargin = Math.max(dp(c, 8), root.getWidth() - (g[0] - r[0] + gear.getWidth()));
+        // centred on the screen
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         dim.addView(card, lp);
         root.addView(dim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        card.setPivotX(0);
-        card.setScaleX(0.97f);
-        card.setScaleY(0.97f);
-        card.setTranslationY(-dp(c, 6));
-        card.post(() -> {
-            card.setPivotX(card.getWidth());
-            card.setPivotY(0);
-        });
-        card.animate().scaleX(1f).scaleY(1f).translationY(0).setDuration(260).setInterpolator(SOFT).start();
+        card.setScaleX(0.96f);
+        card.setScaleY(0.96f);
+        card.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(SOFT).start();
         dim.animate().alpha(1f).setDuration(260).setInterpolator(SOFT).start();
         dim.setOnClickListener(v -> dim.animate().alpha(0f).setDuration(220).setInterpolator(SOFT)
                 .withEndAction(() -> root.removeView(dim)).start());

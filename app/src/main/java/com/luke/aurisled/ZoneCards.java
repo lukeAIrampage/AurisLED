@@ -60,7 +60,7 @@ final class ZoneCards extends View {
         stroke.setStyle(Paint.Style.STROKE);
         title.setColor(0xFFFFFFFF);
         title.setTextSize(13 * d);
-        title.setLetterSpacing(0.09f); // clean, uppercase labels
+        title.setLetterSpacing(0.05f); // clean, uppercase labels
         title.setTypeface(Fonts.semibold(c));
         sub.setColor(0xA0FFFFFF);
         sub.setTextSize(12 * d);
