@@ -85,7 +85,7 @@ final class Backdrop extends View {
         return CACHE[m];
     }
 
-    /** Picture scaled to cover the view (center crop), or the plain dark cabin. */
+    /** Picture scaled to cover the view, pinned to the bottom (the radio's top bar hides the top strip of a 1280×720 file), or the plain dark cabin. */
     private void drawBase(Canvas c, int m, int alpha) {
         int w = getWidth(), h = getHeight();
         Bitmap bm = bitmap(m);
@@ -98,7 +98,7 @@ final class Backdrop extends View {
         }
         float s = Math.max(w / (float) bm.getWidth(), h / (float) bm.getHeight());
         int sw = Math.round(w / s), sh = Math.round(h / s);
-        int sx = (bm.getWidth() - sw) / 2, sy = (bm.getHeight() - sh) / 2;
+        int sx = (bm.getWidth() - sw) / 2, sy = bm.getHeight() - sh;
         src.set(sx, sy, sx + sw, sy + sh);
         dst.set(0, 0, w, h);
         img.setAlpha(alpha);
