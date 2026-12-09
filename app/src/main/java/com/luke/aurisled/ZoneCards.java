@@ -180,6 +180,10 @@ final class ZoneCards extends View {
     @Override
     protected void onDraw(Canvas c) {
         if (count() == 0) return;
+        if (Skin.carbon) {
+            drawCarbon(c);
+            return;
+        }
         float w = cardW(), gap = 8 * d, rad = 16 * d, lift = 2 * d;
         for (int i = 0; i < count(); i++) {
             int idx = i < zones.size() ? i : -1;
@@ -302,6 +306,74 @@ final class ZoneCards extends View {
             c.drawText(label, dx + dr + 6 * d, dy + 4 * d, sub);
             if (cardLayer >= 0) c.restoreToCount(cardLayer);
         }
+    }
+
+    // ---- CARBON: one black climate-style panel in Bobas' chrome rim; blue lettering, a small orange indicator on the selected zone
+    private final Paint cPanel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cInd = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cFrame = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final RectF cr = new RectF();
+    private final Path cp = new Path();
+
+    private void drawCarbon(Canvas c) {
+        // the whole panel appears as one piece (with the presets tray), not card by card
+        float ca = cardAlpha[0];
+        if (ca <= 0.004f) return;
+        int layer = ca < 0.999f ? c.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * ca)) : -1;
+        float fl = padX(), ft = padTop(), fr = getWidth() - padX(), fb = getHeight() - padBottom();
+        float il = fl + 11.2f * d, it = ft + 5.8f * d, ir = fr - 11.2f * d, ib = fb - 6.2f * d;
+        int n = count();
+        float cw = (ir - il) / n, rad = 15 * d;
+        cPanel.setShader(new LinearGradient(0, it, 0, ib, new int[]{0xFF1A1C1F, 0xFF0B0C0E, 0xFF060607}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
+        cText.setTypeface(Fonts.semibold(getContext()));
+        cText.setTextSize(13 * d);
+        cText.setLetterSpacing(0.06f);
+        cText.setTextAlign(Paint.Align.CENTER);
+        cText.setColor(0xFF8FC1FF);
+        cText.setShadowLayer(7 * d, 0, 0, 0x8C5AA0FF);
+        for (int i = 0; i < n; i++) {
+            int idx = i < zones.size() ? i : -1;
+            float x0 = il + i * cw, x1 = x0 + cw;
+            cr.set(x0, it, x1, ib);
+            float rl = i == 0 ? rad : 0, rr = i == n - 1 ? rad : 0;
+            cp.reset();
+            cp.addRoundRect(cr, new float[]{rl, rl, rr, rr, rr, rr, rl, rl}, Path.Direction.CW);
+            c.drawPath(cp, cPanel);
+            c.save();
+            c.clipPath(cp);
+            cLine.setStyle(Paint.Style.FILL);
+            cLine.setColor(0x12FFFFFF);
+            c.drawRect(x0, it, x1, it + d, cLine);           // top highlight
+            cLine.setColor(0x0AFFFFFF);
+            c.drawRect(x0, it, x0 + d, ib, cLine);           // left highlight
+            cLine.setColor(0xFF000000);
+            c.drawRect(x1 - d, it, x1, ib, cLine);           // dark seam on the right
+            c.restore();
+            // label + indicator, centred as one block
+            String name = (idx >= 0 ? zones.get(idx).name : "Wszystkie").toUpperCase(java.util.Locale.ROOT);
+            Paint.FontMetrics fm = cText.getFontMetrics();
+            float th = fm.descent - fm.ascent, block = th + 9 * d + 4 * d;
+            float top = (it + ib) / 2f - block / 2f;
+            c.drawText(name, (x0 + x1) / 2f, top - fm.ascent, cText);
+            float amt = idx == selected ? fade : (idx == prevSel ? 1f - fade : 0f);
+            float iy = top + th + 9 * d, ix = (x0 + x1) / 2f - 10 * d;
+            cr.set(ix, iy, ix + 20 * d, iy + 4 * d);
+            cInd.clearShadowLayer();
+            cInd.setColor(0xFF2B2D30);
+            c.drawRoundRect(cr, 2 * d, 2 * d, cInd);
+            if (amt > 0.004f) {
+                cInd.setColor(0xFFFF8A1F);
+                cInd.setAlpha((int) (255 * amt));
+                cInd.setShadowLayer(6 * d, 0, 0, ((int) (0xB3 * amt) << 24) | 0xFF8A1F);
+                c.drawRoundRect(cr, 2 * d, 2 * d, cInd);
+                cInd.clearShadowLayer();
+            }
+        }
+        cr.set(fl, ft, fr, fb);
+        c.drawBitmap(Skin.bitmap(getResources(), R.drawable.frame_cards), null, cr, cFrame);
+        if (layer >= 0) c.restoreToCount(layer);
     }
 
     private float[] cardAlpha = {1f, 1f, 1f, 1f, 1f};

@@ -90,19 +90,36 @@ final class FavoritesBar extends View {
     }
 
     private float slotW() {
+        if (Skin.carbon) return (getWidth() - d - 52 * d) / Math.max(1, slots());
         return (getWidth() - 16 * d) / Math.max(1, slots());
     }
 
     float slotCenter(int slot) {
+        if (Skin.carbon) return d / 2 + 26 * d + slotW() * slot + slotW() / 2f;
         return 8 * d + slotW() * slot + slotW() / 2f;
+    }
+
+    private final Paint cPanel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cFrame = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF cr = new android.graphics.RectF();
+    private float trayAlpha() { // CARBON: the tray and its frame fade with the first dot
+        return Skin.carbon ? dotAlpha[0] : 1f;
     }
 
     @Override
     protected void onDraw(Canvas c) {
         r.set(d / 2, ZoneCards.PAD_TOP_DP * d, getWidth() - d / 2, getHeight() - ZoneCards.PAD_BOTTOM_DP * d);
-        c.drawRoundRect(r, 16 * d, 16 * d, tray);
-        c.drawRoundRect(r, 16 * d, 16 * d, trayBorder);
-        float rad = Math.min(17 * d, slotW() / 2f - 3 * d);
+        boolean cb = Skin.carbon;
+        if (cb) {
+            cr.set(r.left + 6 * d, r.top + 3 * d, r.right - 6 * d, r.bottom - 3 * d);
+            cPanel.setShader(new android.graphics.LinearGradient(0, cr.top, 0, cr.bottom, new int[]{0xFF1A1C1F, 0xFF0B0C0E, 0xFF060607}, new float[]{0f, .55f, 1f}, Shader.TileMode.CLAMP));
+            cPanel.setAlpha((int) (255 * trayAlpha()));
+            c.drawRoundRect(cr, 16 * d, 16 * d, cPanel);
+        } else {
+            c.drawRoundRect(r, 16 * d, 16 * d, tray);
+            c.drawRoundRect(r, 16 * d, 16 * d, trayBorder);
+        }
+        float rad = cb ? 13 * d : Math.min(17 * d, slotW() / 2f - 3 * d);
         float cy = getHeight() / 2f;
         for (int i = 0; i < slots(); i++) {
             float cx = slotCenter(i);
@@ -132,10 +149,24 @@ final class FavoritesBar extends View {
                 shine.setShader(new RadialGradient(cx - rad * 0.3f, cy - rad * 0.4f, rad * 0.9f,
                         0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
                 c.drawCircle(cx, cy, rad, shine);
-                ring.setColor(0x30FFFFFF);
+                ring.setColor(cb ? 0x38FFFFFF : 0x30FFFFFF);
                 c.drawCircle(cx, cy, rad - d, ring);
+                if (cb) { // black ring, then a faint light one around it
+                    float sw = ring.getStrokeWidth();
+                    ring.setStrokeWidth(2 * d);
+                    ring.setColor(0xFF000000);
+                    c.drawCircle(cx, cy, rad + d, ring);
+                    ring.setStrokeWidth(d);
+                    ring.setColor(0x1AFFFFFF);
+                    c.drawCircle(cx, cy, rad + 2.5f * d, ring);
+                    ring.setStrokeWidth(sw);
+                }
             }
             if (dotLayer >= 0) c.restoreToCount(dotLayer);
+        }
+        if (cb) {
+            cFrame.setAlpha((int) (255 * trayAlpha()));
+            c.drawBitmap(Skin.bitmap(getResources(), R.drawable.frame_tray), null, r, cFrame);
         }
     }
 

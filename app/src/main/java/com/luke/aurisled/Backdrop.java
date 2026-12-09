@@ -17,10 +17,19 @@ import android.view.animation.PathInterpolator;
  * of the zone colors on top, like light spilling into the car.
  */
 final class Backdrop extends View {
-    static final int REGULAR = 0, CARBON = 1, WALNUT = 2, LEATHER = 3, COUNT = 4;
-    static final String[] NAMES = {"REGULAR", "CARBON", "ORZECH", "SKÓRA"};
-    private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather};
-    private static final Bitmap[] CACHE = new Bitmap[COUNT];
+    static final int REGULAR = 0, CARBON = 1, WALNUT = 2, LEATHER = 3, AURIS = 4, COUNT = 5;
+    static final String[] NAMES = {"MODERN", "CARBON", "ORZECH", "SKÓRA", "AURIS"};
+    /** Skins offered in the menu (ORZECH and SKÓRA are kept in the code, hidden for now). */
+    static final int[] MENU = {REGULAR, CARBON, AURIS};
+    // AURIS draws its own panel on top; under it (during the intro) the cabin stays plain dark
+    private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, 0};
+    private static final int[] TILE = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, R.drawable.auris_thumb};
+    private static final java.util.HashMap<Integer, Bitmap> CACHE = new java.util.HashMap<>();
+
+    /** Carbon look (chrome frames, black panels, round car screen): CARBON and SKÓRA. */
+    static boolean carbonLook(int m) {
+        return m == CARBON || m == LEATHER;
+    }
 
     private int a = 0xFFFFFF, b = 0xFFFFFF;
     private int mode = REGULAR, prev = -1;
@@ -77,13 +86,16 @@ final class Backdrop extends View {
     }
 
     private Bitmap bitmap(int m) {
-        if (RES[m] == 0) return null;
-        if (CACHE[m] == null) {
+        int id = glow ? RES[m] : TILE[m];
+        if (id == 0) return null;
+        Bitmap bm = CACHE.get(id);
+        if (bm == null) {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inScaled = false;
-            CACHE[m] = BitmapFactory.decodeResource(getResources(), RES[m], o);
+            bm = BitmapFactory.decodeResource(getResources(), id, o);
+            CACHE.put(id, bm);
         }
-        return CACHE[m];
+        return bm;
     }
 
     /** Picture scaled to cover the view, pinned to the bottom (the radio's top bar hides the top strip of a 1280×720 file), or the plain dark cabin. */

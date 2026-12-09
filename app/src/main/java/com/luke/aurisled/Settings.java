@@ -200,7 +200,7 @@ final class Settings {
         card.setElevation(dp(c, 16));
         card.setClickable(true); // taps on the card don't close it
 
-        card.addView(label(c, "TŁO", 12, 0x99FFFFFF));
+        card.addView(label(c, "SKÓRKA", 12, 0x99FFFFFF));
 
         LinearLayout tiles = new LinearLayout(c);
         tiles.setOrientation(LinearLayout.HORIZONTAL);
@@ -213,6 +213,8 @@ final class Settings {
         final int[] sel = {bgMode};
         for (int i = 0; i < Backdrop.COUNT; i++) {
             final int m = i;
+            boolean listed = false;
+            for (int k : Backdrop.MENU) if (k == m) listed = true;
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -240,7 +242,9 @@ final class Settings {
             col.addView(names[i], nlp);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (i > 0) clp.leftMargin = dp(c, 10);
-            tiles.addView(col, clp);
+            if (tiles.getChildCount() > 0) clp.leftMargin = dp(c, 10);
+            else clp.leftMargin = 0;
+            if (listed) tiles.addView(col, clp);
             col.setOnClickListener(v -> {
                 sel[0] = m;
                 paintTiles(c, frames, names, m);

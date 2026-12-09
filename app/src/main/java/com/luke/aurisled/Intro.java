@@ -415,6 +415,11 @@ final class Intro {
         }).start();
     }
 
+    /** True once the intro has handed over to the app (or was skipped). */
+    boolean isDone() {
+        return done;
+    }
+
     /** Skip / clean up: jump straight to the final state. */
     void finish() {
         done = true;

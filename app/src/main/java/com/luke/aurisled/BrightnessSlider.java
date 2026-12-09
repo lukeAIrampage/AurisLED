@@ -94,9 +94,16 @@ final class BrightnessSlider extends View {
     @Override
     protected void onDraw(Canvas c) {
         float inset = 12 * d; // room for the glow
-        rect.set(0, 0, getWidth(), getHeight());
-        float rad = 16 * d; // same rounding as the zone cards
-        c.drawRoundRect(rect, rad, rad, track);
+        boolean cb = Skin.carbon;
+        if (cb) rect.set(12.3f * d, 13.2f * d, getWidth() - 11.5f * d, getHeight() - 11.5f * d); // inside the chrome frame
+        else rect.set(0, 0, getWidth(), getHeight());
+        float rad = (cb ? 13 : 16) * d; // same rounding as the zone cards
+        if (cb) {
+            int tc = track.getColor();
+            track.setColor(0xFF08090B);
+            c.drawRoundRect(rect, rad, rad, track);
+            track.setColor(tc);
+        } else c.drawRoundRect(rect, rad, rad, track);
 
         // keeps moving all the way down: at 1 % the gap above the sun equals the gap below it (18 + 20 + 18 dp)
         float minH = 56 * d;
@@ -113,8 +120,10 @@ final class BrightnessSlider extends View {
         // metallic rim, brighter at the top (same as the colour wheel)
         border.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, new int[]{0x8CFFFFFF, 0x2EFFFFFF, 0x52FFFFFF},
                 new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-        fr.set(rect.left + d, rect.top + d, rect.right - d, rect.bottom - d);
-        c.drawRoundRect(fr, rad - d, rad - d, border);
+        if (!cb) {
+            fr.set(rect.left + d, rect.top + d, rect.right - d, rect.bottom - d);
+            c.drawRoundRect(fr, rad - d, rad - d, border);
+        }
 
         int lum = (int) (0.3 * ((tint >> 16) & 0xFF) + 0.59 * ((tint >> 8) & 0xFF) + 0.11 * (tint & 0xFF));
         boolean light = lum > 150;
@@ -130,7 +139,14 @@ final class BrightnessSlider extends View {
             float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
             c.drawLine(sx + cos * 7.5f * d, sy + sin * 7.5f * d, sx + cos * 10 * d, sy + sin * 10 * d, icon);
         }
+        if (cb) {
+            frameDst.set(6.1f * d, 1.2f * d, 72.7f * d, getHeight() + 0.5f * d);
+            c.drawBitmap(Skin.bitmap(getResources(), R.drawable.frame_slider), null, frameDst, framePaint);
+        }
     }
+
+    private final RectF frameDst = new RectF();
+    private final Paint framePaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
 
     private ValueAnimator follow; // eases the bar to a tapped spot
 

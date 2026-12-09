@@ -47,6 +47,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private FrameLayout wheelBox; // the wheel with the settings gear in its top-right corner
     private Settings.Gear gear;
     private Intro intro;
+    private AurisPanel auris;     // AURIS skin: Bobas' own dashboard over everything
+    private Skin.Glass glass;     // CARBON: glass over the round car screen
+    private boolean idle;         // intro over: skins put their finishing touches on
     private static boolean introPlayed = false; // once per app start (cold start)
     private boolean firstStart = true;
 
@@ -75,6 +78,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         ble = new BleLed(this, this);
         engine = new LightEngine(ble);
         for (Zone z : zones) engine.init(z);
+        Skin.carbon = Backdrop.carbonLook(prefs.getInt("bg", Backdrop.REGULAR));
         buildUi();
         refreshAll();
 
@@ -90,6 +94,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             intro = new Intro(this, root, carView, uiParts());
             intro.start();
         }
+        waitForIdle();
     }
 
     // ------------------------------------------------------------------ UI
@@ -267,6 +272,86 @@ public class MainActivity extends Activity implements BleLed.Listener {
         slp.leftMargin = dp(12);
         right.addView(slider, slp);
 
+        // CARBON: glass over the round screen in the background (274,321 r171 px in the 1280x720 file = 182.7,180 dp here)
+        glass = new Skin.Glass(this);
+        glass.setAlpha(0f);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(Math.round(228 * getResources().getDisplayMetrics().density),
+                Math.round(228 * getResources().getDisplayMetrics().density));
+        glp.leftMargin = Math.round(68.7f * getResources().getDisplayMetrics().density);
+        glp.topMargin = Math.round(66f * getResources().getDisplayMetrics().density);
+        root.addView(glass, glp);
+
+        auris = new AurisPanel(this, new AurisPanel.Host() {
+            @Override
+            public int selected() {
+                return selected;
+            }
+
+            @Override
+            public int zoneColor() {
+                return currentZone().color;
+            }
+
+            @Override
+            public int zoneBrightness() {
+                return currentZone().brightness;
+            }
+
+            @Override
+            public List<Favorite> favorites() {
+                return favorites;
+            }
+
+            @Override
+            public void onSelect(int index) {
+                select(index);
+            }
+
+            @Override
+            public void onColor(int rgb, boolean done) {
+                applyColor(rgb, done);
+                wheel.setColor(rgb);
+            }
+
+            @Override
+            public void onBrightness(int percent, boolean done) {
+                applyBrightness(percent, done);
+            }
+
+            @Override
+            public void onPresetTap(int slot) {
+                if (slot < 0 || slot >= favorites.size()) return;
+                int col = favorites.get(slot).color(); // AURIS: a preset is just a colour, for the selected zone(s)
+                SharedPreferences.Editor ed = prefs.edit();
+                for (Zone z : targets()) {
+                    z.color = col;
+                    engine.setTarget(z);
+                    ed.putInt("c_" + z.code, col);
+                }
+                ed.apply();
+                wheel.setColor(currentZone().color);
+                refreshLive();
+            }
+
+            @Override
+            public void onPresetHold(int slot) {
+                if (slot < 0 || slot >= favorites.size()) return;
+                favorites.set(slot, Favorite.generic(currentZone().color));
+                saveFavorites();
+                favBar.invalidate();
+                auris.invalidate();
+                toast("Zapisano kolor");
+            }
+
+            @Override
+            public void onGear() {
+                openSettings();
+            }
+        });
+        auris.setAlpha(0f);
+        auris.setVisibility(backdrop.mode() == Backdrop.AURIS ? View.VISIBLE : View.GONE);
+        root.addView(auris, new FrameLayout.LayoutParams(MATCH, MATCH));
+
         setContentView(root);
         onStatus(BleLed.OFF, "Uruchamiam…");
     }
@@ -277,6 +362,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             public void onBackground(int mode) {
                 backdrop.setMode(mode, true);
                 prefs.edit().putInt("bg", mode).apply();
+                applySkin(true);
             }
 
             @Override
@@ -286,6 +372,63 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 cards.refreshAnim();
             }
         });
+    }
+
+    // ------------------------------------------------------------------ skins
+
+    /** Wait for the intro to hand over, then let the skin finish its look (car into the screen, AURIS panel…). */
+    private void waitForIdle() {
+        root.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                if (intro != null && !intro.isDone()) {
+                    root.postDelayed(this, 100);
+                    return;
+                }
+                idle = true;
+                applySkin(intro != null); // after the intro: a slow 1.2 s settle; no intro: just there
+            }
+        }, intro != null ? 100 : 0);
+    }
+
+    private static final android.view.animation.PathInterpolator SETTLE = new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f);
+
+    private void applySkin(boolean animate) {
+        int m = backdrop.mode();
+        boolean was = Skin.carbon;
+        Skin.carbon = Backdrop.carbonLook(m);
+        if (was != Skin.carbon) {
+            wheel.refreshSkin();
+            slider.invalidate();
+            cards.invalidate();
+            favBar.invalidate();
+        }
+        long ms = animate ? Anim.ms(1200) : 0;
+        // CARBON: the car shrinks into the round screen
+        boolean inScreen = Skin.carbon && idle;
+        android.graphics.RectF cr = new android.graphics.RectF();
+        carView.getCarRect(cr);
+        float x = cr.centerX(), y = cr.centerY();
+        for (View v = carView; v != null && v != root; v = (View) v.getParent()) {
+            x += v.getLeft();
+            y += v.getTop();
+        }
+        float dd = getResources().getDisplayMetrics().density;
+        carView.setPivotX(cr.centerX());
+        carView.setPivotY(cr.centerY());
+        carView.animate().scaleX(inScreen ? .77f : 1f).scaleY(inScreen ? .77f : 1f)
+                .translationX(inScreen ? 182.7f * dd - x : 0f).translationY(inScreen ? 180f * dd - y : 0f)
+                .setStartDelay(0).setDuration(ms).setInterpolator(SETTLE).start();
+        glass.animate().alpha(inScreen ? 1f : 0f).setStartDelay(0).setDuration(ms).setInterpolator(SETTLE).start();
+        // AURIS: Bobas' dashboard fades in over everything
+        if (m == Backdrop.AURIS) {
+            auris.setVisibility(View.VISIBLE);
+            auris.sync(false);
+            if (idle) auris.animate().alpha(1f).setStartDelay(0).setDuration(ms).setInterpolator(SETTLE).start();
+        } else if (auris.getVisibility() == View.VISIBLE) {
+            auris.animate().alpha(0f).setStartDelay(0).setDuration(animate ? Anim.ms(500) : 0).setInterpolator(SETTLE)
+                    .withEndAction(() -> auris.setVisibility(View.GONE)).start();
+        }
     }
 
     /** Tap the logo or the name: a small card with the copyright, styled like the other pop-ups. Tap anywhere to close. */
@@ -418,6 +561,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         carView.setSelected(selected);
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
+        if (auris != null) auris.sync(true);
     }
 
     private Zone currentZone() {
@@ -446,6 +590,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         carView.invalidate(); // brightness / colour changed: the lights in the drawing follow
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
+        if (auris != null) auris.sync(true);
     }
 
     private void applyColor(int rgb, boolean done) {
@@ -505,6 +650,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         carView.invalidate();
         cards.invalidate();
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
+        if (auris != null) auris.sync(true);
     }
 
     private void loadFavorites() {
@@ -568,6 +714,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 if (status == null) return;
                 statusDot.setColor(dot);
                 status.setText(text);
+                if (auris != null) auris.setStatus(state == BleLed.READY,
+                        state == BleLed.READY ? "connected" : state == BleLed.CONNECTING ? "connecting…" : "searching…");
             }
         });
     }
@@ -596,7 +744,13 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (hasPermissions()) ble.start();
         else askPermissions();
         // coming back to the front (no intro video): the UI arrives with the same wave
-        if (!firstStart && intro == null && prefs.getBoolean("uianim", true)) UiWave.run(uiParts(), 0.7f, carView); // 30 % faster, car fades in too
+        if (!firstStart && intro == null && prefs.getBoolean("uianim", true)) {
+            UiWave.run(uiParts(), 0.7f, carView); // 30 % faster, car fades in too
+            if (auris != null && backdrop.mode() == Backdrop.AURIS) { // AURIS: the dashboard comes back with one soft fade
+                auris.setAlpha(0f);
+                auris.animate().alpha(1f).setStartDelay(0).setDuration(900).setInterpolator(SETTLE).start();
+            }
+        }
         firstStart = false;
     }
 
