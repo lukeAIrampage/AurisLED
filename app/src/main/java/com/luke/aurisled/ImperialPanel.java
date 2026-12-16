@@ -415,76 +415,111 @@ final class ImperialPanel extends View {
                 op = 1;
             }
         }
-        float fl = rnd.nextFloat() < .06f ? .78f : 1f;   // flicker now and then
-        float jx = rnd.nextFloat() < .03f ? 1.5f : 0;
-        float L = 390 + jx, T = 150, R = 890 + jx, B = 400, cx = (L + R) / 2, cy = (T + B) / 2;
+        float fl = rnd.nextFloat() < .07f ? .7f : 1f;   // flicker now and then
+        holoBuild();
+        if (now - holoMaskT > 110) {
+            holoMaskT = now;
+            holoMask();
+        }
+        // the striped light: text, tinted, cut by the brick mask
+        Canvas w = new Canvas(holoWork);
+        holoWork.eraseColor(0);
+        Paint tp = new Paint(Paint.FILTER_BITMAP_FLAG);
+        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFFB4E6FF, PorterDuff.Mode.SRC_IN));
+        w.drawBitmap(holoText, 0, 0, tp);
+        Paint mp = new Paint();
+        mp.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        w.drawBitmap(holoMaskB, 0, 0, mp);
+        float L = 390, T = 150, cx = 640, cy = 275;
         c.save();
         c.scale(sx, sy, cx, cy);
-        int a = Math.round(255 * op * fl);
-        r.set(L, T, R, B);
-        // dark backing + blue projection
+        // dark haze so it reads over the colour scope
         p.setStyle(Paint.Style.FILL);
-        p.setColor(0xB8020A18);
-        p.setAlpha(Math.round(0xB8 * op));
-        c.drawRoundRect(r, 6, 6, p);
-        p.setShader(new RadialGradient(cx, T + (B - T) * .55f, 300, new int[]{0x424696FF, 0x1A286EE6, 0x0A1E5AC8}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP));
-        p.setAlpha(a);
-        c.drawRoundRect(r, 6, 6, p);
-        p.setShader(null);
+        p.setShader(new RadialGradient(cx, cy, 360, new int[]{0xCC000610, 0x8C000610, 0x00000610}, new float[]{0, .45f / .72f, 1}, Shader.TileMode.CLAMP));
+        p.setAlpha(Math.round(255 * op));
         c.save();
-        c.clipRect(r);
-        // scanlines + a moving band
-        p.setColor(0x21A0D7FF);
-        p.setAlpha(Math.round(0x21 * op * fl));
-        for (float y = T; y < B; y += 3) c.drawRect(L, y, R, y + 1, p);
-        float by = T - 60 + ((now % 2200) / 2200f) * 380;
-        p.setShader(new LinearGradient(0, by, 0, by + 46, new int[]{0x00A0D7FF, 0x29A0D7FF, 0x00A0D7FF}, null, Shader.TileMode.CLAMP));
-        p.setAlpha(a);
-        c.drawRect(L, by, R, by + 46, p);
+        c.scale(1, .55f, cx, cy);
+        c.drawCircle(cx, cy, 360, p);
+        c.restore();
         p.setShader(null);
+        // bloom + bricks (added light), a glitching row now and then
+        add.setAlpha(Math.round(255 * op * fl));
+        r.set(L, T, L + 500, T + 250);
+        c.drawBitmap(holoGlow, null, r, add);
+        add.setAlpha(Math.round(255 * .6f * op * fl));
+        c.drawBitmap(holoSoft, null, r, add);
+        add.setAlpha(Math.round(255 * op * fl));
+        if (rnd.nextFloat() < .25f) {
+            int gy = rnd.nextInt(250), gh = 6 + rnd.nextInt(15);
+            float gs = (rnd.nextFloat() - .5f) * 14;
+            gh = Math.min(gh, 250 - gy);
+            src.set(0, 0, 500, gy);
+            r.set(L, T, L + 500, T + gy);
+            c.drawBitmap(holoWork, src, r, add);
+            src.set(0, gy, 500, gy + gh);
+            r.set(L + gs, T + gy, L + gs + 500, T + gy + gh);
+            c.drawBitmap(holoWork, src, r, add);
+            src.set(0, gy + gh, 500, 250);
+            r.set(L, T + gy + gh, L + 500, T + 250);
+            c.drawBitmap(holoWork, src, r, add);
+        } else {
+            r.set(L, T, L + 500, T + 250);
+            c.drawBitmap(holoWork, null, r, add);
+        }
+        add.setAlpha(255);
         c.restore();
-        // frame with glow + corner brackets
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1);
-        p.setColor(0x8C8FD0FF);
-        p.setAlpha(Math.round(0x8C * op * fl));
-        p.setShadowLayer(12, 0, 0, 0x995AAAFF);
-        c.drawRoundRect(r, 6, 6, p);
-        p.clearShadowLayer();
-        p.setStrokeWidth(2);
-        p.setColor(0xCCA0D7FF);
-        p.setAlpha(Math.round(0xCC * op * fl));
-        float o = 8, k = 16;
-        path.reset();
-        path.moveTo(L + o, T + o + k); path.lineTo(L + o, T + o); path.lineTo(L + o + k, T + o);
-        path.moveTo(R - o - k, T + o); path.lineTo(R - o, T + o); path.lineTo(R - o, T + o + k);
-        path.moveTo(L + o, B - o - k); path.lineTo(L + o, B - o); path.lineTo(L + o + k, B - o);
-        path.moveTo(R - o - k, B - o); path.lineTo(R - o, B - o); path.lineTo(R - o, B - o - k);
-        c.drawPath(path, p);
-        p.setStyle(Paint.Style.FILL);
-        // text
-        txt.setTextAlign(Paint.Align.CENTER);
-        txt.setColor(0xFFBFE4FF);
-        txt.setTypeface(Fonts.semibold(getContext()));
-        txt.setTextSize(46);
-        txt.setLetterSpacing(10f / 46f);
-        txt.setShadowLayer(14, 0, 0, 0x995AA0FF);
-        txt.setAlpha(a);
-        c.drawText("AURIS  LED", cx, T + 100, txt);
-        txt.setTypeface(Fonts.medium(getContext()));
-        txt.setTextSize(19);
-        txt.setLetterSpacing(3f / 19f);
-        txt.setAlpha(Math.round(a * .9f));
-        c.drawText("\u00A9 2026 Bobas", cx, T + 150, txt);
-        txt.setTypeface(aur);
-        txt.setTextSize(13);
-        txt.setLetterSpacing(3f / 13f);
-        txt.setAlpha(Math.round(a * .55f));
-        c.drawText("imperial tie", cx, T + 196, txt);
-        txt.clearShadowLayer();
-        txt.setLetterSpacing(0);
-        txt.setTextAlign(Paint.Align.LEFT);
-        c.restore();
+    }
+
+    // ---- hologram bitmaps (500x250, the card's size on the stage)
+    private Bitmap holoText, holoGlow, holoSoft, holoMaskB, holoWork;
+    private long holoMaskT;
+
+    private void holoBuild() {
+        if (holoText != null) return;
+        holoText = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(holoText);
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(0xFFFFFFFF);
+        tp.setTextAlign(Paint.Align.CENTER);
+        tp.setTypeface(Typeface.create(Fonts.semibold(getContext()), Typeface.BOLD));
+        tp.setTextSize(75);
+        tp.setLetterSpacing(13f / 75f);
+        g.drawText("AURIS LED", 250, 131, tp);
+        tp.setTypeface(Fonts.semibold(getContext()));
+        tp.setTextSize(23);
+        tp.setLetterSpacing(6f / 23f);
+        g.drawText("\u00A9 2026 BOBAS", 250, 181, tp);
+        holoGlow = blurTint(16, 0xFF2B86FF);
+        holoSoft = blurTint(4, 0xFFB4E6FF);
+        holoMaskB = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
+        holoWork = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
+    }
+
+    private Bitmap blurTint(float radius, int color) {
+        Bitmap b = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
+        Canvas g = new Canvas(b);
+        Paint bp = new Paint(Paint.FILTER_BITMAP_FLAG);
+        bp.setMaskFilter(new android.graphics.BlurMaskFilter(radius / 2, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        bp.setColor(color);
+        g.drawBitmap(holoText.extractAlpha(), 0, 0, bp);
+        return b;
+    }
+
+    /** Scan bands of short bright "bricks", renewed ~9x a second. */
+    private void holoMask() {
+        holoMaskB.eraseColor(0);
+        Canvas g = new Canvas(holoMaskB);
+        Paint mp = new Paint();
+        for (int y = 0; y < 250; y += 5) {
+            float rowA = .72f + rnd.nextFloat() * .28f;
+            for (float x = 0; x < 500; ) {
+                float w = 8 + rnd.nextFloat() * 15;
+                mp.setColor(0xFFFFFFFF);
+                mp.setAlpha(Math.round(255 * rowA * (.7f + rnd.nextFloat() * .3f)));
+                g.drawRect(x, y, x + w - 1, y + 4, mp);
+                x += w;
+            }
+        }
     }
 
     private void patch(Canvas c, int i) {
