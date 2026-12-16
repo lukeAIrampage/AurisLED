@@ -379,7 +379,7 @@ final class ImperialPanel extends View {
         if (holoOut == 0 && now - holoIn > 4500) holoOut = now;
         float sx, sy = 1, op;
         if (holoOut != 0) {
-            float k = (now - holoOut) / 400f;
+            float k = (now - holoOut) / 200f;
             if (k >= 1) {
                 holoIn = holoOut = 0;
                 return;
@@ -418,7 +418,7 @@ final class ImperialPanel extends View {
         Canvas w = new Canvas(holoWork);
         holoWork.eraseColor(0);
         Paint tp = new Paint(Paint.FILTER_BITMAP_FLAG);
-        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF4A8DFF, PorterDuff.Mode.SRC_IN));
+        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF2A62FF, PorterDuff.Mode.SRC_IN));
         w.drawBitmap(holoTextSoft, 0, 0, tp);
         Paint mp = new Paint();
         mp.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
@@ -486,9 +486,9 @@ final class ImperialPanel extends View {
         tp.setTextSize(23);
         tp.setLetterSpacing(6f / 23f);
         g.drawText("\u00A9 2026 BOBAS", 250, 181, tp);
-        holoGlow = blurTint(30, 0xFF0C3CFF);
-        holoMid = blurTint(14, 0xFF0C3CFF);
-        holoSoft = blurTint(8, 0xFF3D7DFF);
+        holoGlow = blurTint(30, 0xFF0624FF);
+        holoMid = blurTint(14, 0xFF0624FF);
+        holoSoft = blurTint(8, 0xFF2A62FF);
         holoTextSoft = blurTint(1.6f, 0xFFFFFFFF);
         holoMaskB = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
         holoWork = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
