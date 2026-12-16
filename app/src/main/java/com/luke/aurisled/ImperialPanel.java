@@ -88,7 +88,9 @@ final class ImperialPanel extends View {
     private final Bitmap[] lay = new Bitmap[LAY.length];
     private final Paint add = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final float[] fireA = {1, 0};
-    private final float[] ledA = {1, 1};   // switch LEDs: warm up gently when flipped up
+    private final float[] ledA = {1, 1};
+    // hologram "about" card (tap the Empire emblem): 0 = hidden
+    private long holoIn, holoOut;   // switch LEDs: warm up gently when flipped up
     // status window: Aurebesh that now and then scrambles; while connected it swaps "connection" <-> "established"
     private String[] stWords = {"searching"};
     private int stWi;
@@ -363,6 +365,125 @@ final class ImperialPanel extends View {
         drawCarScope(c, t, now);
         drawColScope(c, t);
         drawStrip(c);
+        drawHolo(c, now);
+        c.restore();
+    }
+
+    private static float lerp(float a, float b, float k) {
+        return a + (b - a) * k;
+    }
+
+    /** Blue hologram with the copyright: projects in as a thin line, opens up, flickers, collapses back. */
+    private void drawHolo(Canvas c, long now) {
+        if (holoIn == 0) return;
+        if (holoOut == 0 && now - holoIn > 4500) holoOut = now;
+        float sx, sy, op;
+        if (holoOut != 0) {
+            float k = (now - holoOut) / 400f;
+            if (k >= 1) {
+                holoIn = holoOut = 0;
+                return;
+            }
+            if (k < .45f) {
+                sx = 1;
+                sy = lerp(1, .015f, k / .45f);
+                op = 1;
+            } else {
+                float q = (k - .45f) / .55f;
+                sx = lerp(1, .4f, q);
+                sy = .015f;
+                op = 1 - q;
+            }
+        } else {
+            float k = Math.min(1, (now - holoIn) / 750f);
+            float e = 1 - (1 - k) * (1 - k);
+            if (e < .25f) {
+                sx = lerp(.55f, 1, e / .25f);
+                sy = .015f;
+                op = e / .25f;
+            } else if (e < .62f) {
+                sx = 1;
+                sy = lerp(.015f, 1.06f, (e - .25f) / .37f);
+                op = 1;
+            } else if (e < .78f) {
+                sx = 1;
+                sy = lerp(1.06f, .97f, (e - .62f) / .16f);
+                op = 1;
+            } else {
+                sx = 1;
+                sy = lerp(.97f, 1, (e - .78f) / .22f);
+                op = 1;
+            }
+        }
+        float fl = rnd.nextFloat() < .06f ? .78f : 1f;   // flicker now and then
+        float jx = rnd.nextFloat() < .03f ? 1.5f : 0;
+        float L = 390 + jx, T = 150, R = 890 + jx, B = 400, cx = (L + R) / 2, cy = (T + B) / 2;
+        c.save();
+        c.scale(sx, sy, cx, cy);
+        int a = Math.round(255 * op * fl);
+        r.set(L, T, R, B);
+        // dark backing + blue projection
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xB8020A18);
+        p.setAlpha(Math.round(0xB8 * op));
+        c.drawRoundRect(r, 6, 6, p);
+        p.setShader(new RadialGradient(cx, T + (B - T) * .55f, 300, new int[]{0x424696FF, 0x1A286EE6, 0x0A1E5AC8}, new float[]{0, .6f, 1}, Shader.TileMode.CLAMP));
+        p.setAlpha(a);
+        c.drawRoundRect(r, 6, 6, p);
+        p.setShader(null);
+        c.save();
+        c.clipRect(r);
+        // scanlines + a moving band
+        p.setColor(0x21A0D7FF);
+        p.setAlpha(Math.round(0x21 * op * fl));
+        for (float y = T; y < B; y += 3) c.drawRect(L, y, R, y + 1, p);
+        float by = T - 60 + ((now % 2200) / 2200f) * 380;
+        p.setShader(new LinearGradient(0, by, 0, by + 46, new int[]{0x00A0D7FF, 0x29A0D7FF, 0x00A0D7FF}, null, Shader.TileMode.CLAMP));
+        p.setAlpha(a);
+        c.drawRect(L, by, R, by + 46, p);
+        p.setShader(null);
+        c.restore();
+        // frame with glow + corner brackets
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1);
+        p.setColor(0x8C8FD0FF);
+        p.setAlpha(Math.round(0x8C * op * fl));
+        p.setShadowLayer(12, 0, 0, 0x995AAAFF);
+        c.drawRoundRect(r, 6, 6, p);
+        p.clearShadowLayer();
+        p.setStrokeWidth(2);
+        p.setColor(0xCCA0D7FF);
+        p.setAlpha(Math.round(0xCC * op * fl));
+        float o = 8, k = 16;
+        path.reset();
+        path.moveTo(L + o, T + o + k); path.lineTo(L + o, T + o); path.lineTo(L + o + k, T + o);
+        path.moveTo(R - o - k, T + o); path.lineTo(R - o, T + o); path.lineTo(R - o, T + o + k);
+        path.moveTo(L + o, B - o - k); path.lineTo(L + o, B - o); path.lineTo(L + o + k, B - o);
+        path.moveTo(R - o - k, B - o); path.lineTo(R - o, B - o); path.lineTo(R - o, B - o - k);
+        c.drawPath(path, p);
+        p.setStyle(Paint.Style.FILL);
+        // text
+        txt.setTextAlign(Paint.Align.CENTER);
+        txt.setColor(0xFFBFE4FF);
+        txt.setTypeface(Fonts.semibold(getContext()));
+        txt.setTextSize(46);
+        txt.setLetterSpacing(10f / 46f);
+        txt.setShadowLayer(14, 0, 0, 0x995AA0FF);
+        txt.setAlpha(a);
+        c.drawText("AURIS  LED", cx, T + 100, txt);
+        txt.setTypeface(Fonts.medium(getContext()));
+        txt.setTextSize(19);
+        txt.setLetterSpacing(3f / 19f);
+        txt.setAlpha(Math.round(a * .9f));
+        c.drawText("\u00A9 2026 Bobas", cx, T + 150, txt);
+        txt.setTypeface(aur);
+        txt.setTextSize(13);
+        txt.setLetterSpacing(3f / 13f);
+        txt.setAlpha(Math.round(a * .55f));
+        c.drawText("imperial tie", cx, T + 196, txt);
+        txt.clearShadowLayer();
+        txt.setLetterSpacing(0);
+        txt.setTextAlign(Paint.Align.LEFT);
         c.restore();
     }
 
@@ -735,7 +856,9 @@ final class ImperialPanel extends View {
 
     // ------------------------------------------------------------------ touch
 
-    private static final int T_NONE = 0, T_GEAR = 1, T_SW = 2, T_FIRE = 3, T_BTN = 4, T_COL = 5, T_STRIP = 6;
+    private static final int T_NONE = 0, T_GEAR = 1, T_SW = 2, T_FIRE = 3, T_BTN = 4, T_COL = 5, T_STRIP = 6, T_LOGO = 7;
+    private long tDownT;
+    private float tX0, tY0d;
     private int tKind, tIdx;
     private float tY0;
     private boolean tDone;
@@ -748,6 +871,11 @@ final class ImperialPanel extends View {
                 mixer.start();
                 tKind = T_NONE;
                 tDone = false;
+                tDownT = SystemClock.uptimeMillis();
+                tX0 = x;
+                tY0d = y;
+                if (x >= 46 && x <= 122 && y >= 38 && y <= 102) tKind = T_LOGO;
+                else if (holoIn != 0 && holoOut == 0) holoOut = SystemClock.uptimeMillis();
                 if (x >= 963 && x <= 1039 && y >= 24 && y <= 100) tKind = T_GEAR;
                 for (int i = 0; i < 2; i++)
                     if (x >= SW_X[i] && x <= SW_X[i] + SW_W && y >= SW_Y && y <= SW_Y + SW_H) {
@@ -811,6 +939,14 @@ final class ImperialPanel extends View {
                         else startAct(tIdx);
                     }
                 } else if (tKind == T_GEAR && up) host.onGear();
+                else if (tKind == T_LOGO && up && SystemClock.uptimeMillis() - tDownT < 350 && Math.hypot(x - tX0, y - tY0d) < 10) {
+                    long now = SystemClock.uptimeMillis();
+                    if (holoIn != 0 && holoOut == 0) holoOut = now;
+                    else {
+                        holoIn = now;
+                        holoOut = 0;
+                    }
+                }
                 else if (tKind == T_COL && !tDone) colorAt(x, y, true);
                 else if (tKind == T_STRIP) brightnessAt(y, true);
                 tKind = T_NONE;
