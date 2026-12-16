@@ -53,7 +53,7 @@ final class ImperialPanel extends View {
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
-    private static final float CAR_X = 30, COL_X = 532, SC_Y = 114, SC = 452, GR = 196;
+    private static final float CAR_X = 30, COL_X = 532, SC_Y = 102, SC = 452, GR = 196;
     private static final float ST_X = 1046, ST_Y = 70, ST_W = 196, ST_H = 600;
     private static final float TOP = 67.1f, BOT = 541.3f, PITCH = 24.259f;
     private static final float[] SW_X = {156.5f, 266.5f};
@@ -286,11 +286,11 @@ final class ImperialPanel extends View {
         drawLines(c);
 
         // header
-        blit(c, logo, 31, 45, 70, 70, img);
+        blit(c, logo, 31, 27, 70, 70, img);
         boolean lampLit = !statusOk || (t % 1400) < 770;
-        blit(c, lampLit ? lampOn : lampOff, 233, 51, 58, 58, img);
+        blit(c, lampLit ? lampOn : lampOff, 233, 33, 58, 58, img);
         drawStatus(c);
-        blit(c, (t % 2400) < 1200 ? wOn : wOff, 979, 51, 58, 58, img);
+        blit(c, (t % 2400) < 1200 ? wOn : wOff, 979, 33, 58, 58, img);
 
         drawCarScope(c, t, now);
         drawColScope(c, t);
@@ -317,11 +317,11 @@ final class ImperialPanel extends View {
         path.lineTo(548, 699);
         path.lineTo(585, 699);
         c.drawPath(path, p);
-        c.drawLine(520, 80, 968, 80, p);
-        c.drawLine(520, 86, 700, 86, p);
+        c.drawLine(520, 62, 968, 62, p);
+        c.drawLine(520, 68, 700, 68, p);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xBFE2E6EA);
-        c.drawCircle(520, 80, 2.6f, p);
+        c.drawCircle(520, 62, 2.6f, p);
         c.drawCircle(372, 684, 2.4f, p);
         p.setStyle(Paint.Style.STROKE);
         p.setColor(0xD9E0412C);
@@ -345,7 +345,7 @@ final class ImperialPanel extends View {
         txt.setTextAlign(Paint.Align.LEFT);
         txt.setLetterSpacing(1f / 24f);
         Paint.FontMetrics fm = txt.getFontMetrics();
-        float y = 64 + (-fm.ascent);
+        float y = 46 + (-fm.ascent);
         txt.setColor(0xFFFF3B30);
         txt.setShadowLayer(14, 0, 0, 0x80FF281E);
         c.drawText(statusText, 296, y, txt);
@@ -824,7 +824,7 @@ final class ImperialPanel extends View {
                 mixer.start();
                 tKind = T_NONE;
                 tDone = false;
-                if (x >= 970 && x <= 1046 && y >= 42 && y <= 118) tKind = T_GEAR;
+                if (x >= 970 && x <= 1046 && y >= 24 && y <= 100) tKind = T_GEAR;
                 for (int i = 0; i < 2; i++)
                     if (x >= SW_X[i] && x <= SW_X[i] + SW_W && y >= SW_Y && y <= SW_Y + SW_H) {
                         tKind = T_SW;
