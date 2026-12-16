@@ -412,6 +412,18 @@ public class MainActivity extends Activity implements BleLed.Listener {
         Settings.show(this, root, gear, backdrop.mode(), prefs.getBoolean("uianim", true), new Settings.Listener() {
             @Override
             public void onBackground(int mode) {
+                if (mode == Backdrop.IMPERIAL && backdrop.mode() != Backdrop.IMPERIAL) {
+                    // IMPERIAL TIE: every zone goes Imperial red
+                    SharedPreferences.Editor ed = prefs.edit();
+                    for (Zone z : zones) {
+                        z.color = 0xFF0000;
+                        engine.setTarget(z);
+                        ed.putInt("c_" + z.code, z.color);
+                    }
+                    ed.apply();
+                    wheel.setColor(0xFF0000);
+                    refreshLive();
+                }
                 backdrop.setMode(mode, true);
                 prefs.edit().putInt("bg", mode).apply();
                 applySkin(true);
