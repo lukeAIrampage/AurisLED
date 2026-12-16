@@ -326,8 +326,6 @@ final class ImperialPanel extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setColor(0xD9E0412C);
         poly(c, 528, 586, 544, 570, 990, 570, 1010, 590, 1010, 690, 550, 690, 528, 668);
-        c.drawCircle(81, 620, 66, p);
-        c.drawLine(147, 620, 155, 620, p);
         p.setStyle(Paint.Style.FILL);
     }
 
