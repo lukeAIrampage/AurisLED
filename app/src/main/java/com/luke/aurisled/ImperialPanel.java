@@ -58,7 +58,7 @@ final class ImperialPanel extends View {
     private static final float TOP = 67.1f, BOT = 541.3f, PITCH = 24.259f;
     private static final float[] SW_X = {156.5f, 266.5f};
     private static final float SW_Y = 563, SW_W = 89, SW_H = 137;
-    private static final float FIRE_X = -9, FIRE_Y = 558, FIRE = 124;
+    private static final float FIRE_X = 4, FIRE_Y = 558, FIRE = 124;
     private static final float BTN_Y = 582, BTN_W = 98, BTN_H = 75;
     private static final float[] BTN_X = {599, 709, 819};
     private static final int[][] LIT = {{0xBFFFFAC8, 0x59FFEB5A, 0x26FFDC3C}, {0xBFFFE196, 0x59FFA014, 0x26FF8C00}, {0xB3FFAA8C, 0x59FF2814, 0x26FF1400}};
@@ -286,7 +286,7 @@ final class ImperialPanel extends View {
         drawLines(c);
 
         // header
-        blit(c, logo, 18, 45, 70, 70, img);
+        blit(c, logo, 31, 45, 70, 70, img);
         boolean lampLit = !statusOk || (t % 1400) < 770;
         blit(c, lampLit ? lampOn : lampOff, 233, 51, 58, 58, img);
         drawStatus(c);
@@ -326,8 +326,8 @@ final class ImperialPanel extends View {
         p.setStyle(Paint.Style.STROKE);
         p.setColor(0xD9E0412C);
         poly(c, 518, 586, 534, 570, 980, 570, 1000, 590, 1000, 690, 540, 690, 518, 668);
-        c.drawCircle(53, 620, 70, p);
-        c.drawLine(123, 620, 140, 620, p);
+        c.drawCircle(66, 620, 66, p);
+        c.drawLine(132, 620, 140, 620, p);
         p.setStyle(Paint.Style.FILL);
     }
 
@@ -831,7 +831,7 @@ final class ImperialPanel extends View {
                         tIdx = i;
                         tY0 = y;
                     }
-                if (Math.hypot(x - 53, y - 620) <= 62) {
+                if (Math.hypot(x - 66, y - 620) <= 62) {
                     tKind = T_FIRE;
                     firePressed = true;
                     mixer.fireDown();
