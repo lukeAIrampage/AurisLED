@@ -179,6 +179,20 @@ final class ShotMixer {
         return false;
     }
 
+    /** Green blaster light on the panel: 1 at each shot, fading out over ~150 ms (same clock as the sound). */
+    synchronized float flash() {
+        if (track == null || shots.isEmpty()) return 0;
+        long head = track.getPlaybackHeadPosition() & 0xFFFFFFFFL;
+        float lv = 0;
+        long atk = RATE * 15 / 1000, dec = RATE * 135 / 1000;
+        for (long s : shots) {
+            long dt = head - s;
+            if (dt < 0 || dt >= atk + dec) continue;
+            lv = Math.max(lv, dt < atk ? 1f : 1f - (dt - atk) / (float) dec);
+        }
+        return lv;
+    }
+
     synchronized boolean firing() {
         return held || releaseReq || !shots.isEmpty();
     }

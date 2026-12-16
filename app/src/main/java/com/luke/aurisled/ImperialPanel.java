@@ -78,11 +78,11 @@ final class ImperialPanel extends View {
 
     // ---- the photographed panel: everything off + light layers (added) + patches (switch down, buttons pressed, unlit gauge)
     private static final String[] LAY = {"l_deska", "l_nogi", "l_btn0", "l_btn1", "l_btn2", "fire_weak", "fire_strong", "l_status", "l_settings",
-            "sw0_down", "sw1_down", "btn0_pr", "btn1_pr", "btn2_pr", "gauge_off"};
+            "sw0_down", "sw1_down", "btn0_pr", "btn1_pr", "btn2_pr", "gauge_off", "l_blaster"};
     private static final int[][] LR = {{62, 468, 296, 244}, {173, 468, 285, 244}, {474, 440, 375, 276}, {579, 478, 368, 228}, {677, 439, 401, 281},
             {34, 456, 209, 256}, {0, 449, 255, 271}, {217, 12, 124, 112}, {931, 0, 135, 128},
-            {161, 561, 99, 123}, {273, 561, 99, 123}, {605, 578, 103, 84}, {716, 578, 102, 84}, {827, 578, 103, 84}, {1090, 124, 87, 504}};
-    private static final int L_DESKA = 0, L_NOGI = 1, L_BTN = 2, L_FIRE = 5, L_FIRE_PR = 6, L_STATUS = 7, L_SETTINGS = 8, P_SW = 9, P_BTN = 11, P_GAUGE = 14;
+            {161, 561, 99, 123}, {273, 561, 99, 123}, {605, 578, 103, 84}, {716, 578, 102, 84}, {827, 578, 103, 84}, {1090, 124, 87, 504}, {0, 0, 1280, 720}};
+    private static final int L_DESKA = 0, L_NOGI = 1, L_BTN = 2, L_FIRE = 5, L_FIRE_PR = 6, L_STATUS = 7, L_SETTINGS = 8, P_SW = 9, P_BTN = 11, P_GAUGE = 14, L_BLASTER = 15;
     private static final float G_TOP = 137.64f, G_PITCH = 24.191f;
     private final Bitmap base, sample, noise;
     private final Bitmap[] lay = new Bitmap[LAY.length];
@@ -360,6 +360,7 @@ final class ImperialPanel extends View {
         light(c, L_FIRE_PR, fireA[1]);
         light(c, L_STATUS, !statusOk || (t % 1400) < 770 ? 1 : 0);
         light(c, L_SETTINGS, (t % 2400) < 1200 ? 1 : 0);
+        light(c, L_BLASTER, mixer.flash());   // green blaster light with every shot
         drawStatus(c);
 
         drawCarScope(c, t, now);
