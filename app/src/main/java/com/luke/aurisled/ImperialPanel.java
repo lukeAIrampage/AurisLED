@@ -763,33 +763,36 @@ final class ImperialPanel extends View {
         // ring
         float[] rp = ringPos();
         if (rp != null) {
-            // targeting reticle: four corner brackets + a small centre cross, phosphor white with a dark edge
-            float x = rp[0], y = rp[1], R = 14, a = 7, g = 3.2f;
+            // black targeting reticle, drawn "under the glass": the curved lens squeezes it as it nears the edge
+            float[] pc = lensIn(rp[0] - GCX, rp[1] - GCY);
+            float R = 14, a = 7, g = 3.2f;
+            float[][][] segs = {
+                    {{-R, -(R - a)}, {-R, -R}, {-(R - a), -R}}, {{R, -(R - a)}, {R, -R}, {R - a, -R}},
+                    {{-R, R - a}, {-R, R}, {-(R - a), R}}, {{R, R - a}, {R, R}, {R - a, R}},
+                    {{-g - 5, 0}, {-g, 0}}, {{g, 0}, {g + 5, 0}}, {{0, -g - 5}, {0, -g}}, {{0, g}, {0, g + 5}}};
             path.reset();
-            for (int sx = -1; sx <= 1; sx += 2)
-                for (int sy = -1; sy <= 1; sy += 2) {
-                    path.moveTo(x + sx * R, y + sy * (R - a));
-                    path.lineTo(x + sx * R, y + sy * R);
-                    path.lineTo(x + sx * (R - a), y + sy * R);
-                }
-            path.moveTo(x - g - 5, y); path.lineTo(x - g, y);
-            path.moveTo(x + g, y); path.lineTo(x + g + 5, y);
-            path.moveTo(x, y - g - 5); path.lineTo(x, y - g);
-            path.moveTo(x, y + g); path.lineTo(x, y + g + 5);
+            for (float[][] sg : segs) {
+                boolean first = true;
+                for (int k = 0; k + 1 < sg.length; k++)
+                    for (int q = 0; q <= 8; q++) {
+                        float u = q / 8f;
+                        float[] d = lensOut(pc[0] + sg[k][0] + (sg[k + 1][0] - sg[k][0]) * u, pc[1] + sg[k][1] + (sg[k + 1][1] - sg[k][1]) * u);
+                        if (first) {
+                            path.moveTo(GCX + d[0], GCY + d[1]);
+                            first = false;
+                        } else path.lineTo(GCX + d[0], GCY + d[1]);
+                    }
+            }
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeCap(Paint.Cap.SQUARE);
-            p.setStrokeWidth(4.2f);
-            p.setColor(0x8C000000);
+            p.setStrokeWidth(4.4f);
+            p.setColor(0x6BFFFFFF);
             c.drawPath(path, p);
-            p.setStrokeWidth(1.8f);
-            p.setColor(0xFFEEF8FF);
-            p.setShadowLayer(7, 0, 0, 0xF27CC4FF);
+            p.setStrokeWidth(2.1f);
+            p.setColor(0xFF000000);
             c.drawPath(path, p);
-            p.clearShadowLayer();
-            p.setStrokeCap(Paint.Cap.BUTT);
             p.setStyle(Paint.Style.FILL);
-            p.setColor(0xFFFFFFFF);
-            c.drawCircle(x, y, 1.3f, p);
+            float[] cd = lensOut(pc[0], pc[1]);
+            c.drawCircle(GCX + cd[0], GCY + cd[1], 1.5f, p);
         }
         if (noneA > 0) {
             p.setColor(0x9E000000);
@@ -822,6 +825,23 @@ final class ImperialPanel extends View {
             c.drawRoundRect(r, 8, 8, p);
             p.setAlpha(255);
         }
+    }
+
+    // ---- the colour scope's curved glass: content radius <-> what you see (squeezed toward the edge)
+    private static final float LENS = 192;
+
+    private static float[] lensIn(float dx, float dy) {
+        float r = (float) Math.hypot(dx, dy);
+        if (r < 1e-3f) return new float[]{dx, dy};
+        float rc = (float) (LENS * 2 / Math.PI * Math.asin(Math.min(.999, r / LENS)));
+        return new float[]{dx * rc / r, dy * rc / r};
+    }
+
+    private static float[] lensOut(float cx, float cy) {
+        float r = (float) Math.hypot(cx, cy);
+        if (r < 1e-3f) return new float[]{cx, cy};
+        float rd = (float) (LENS * Math.sin(Math.min(Math.PI / 2, r / LENS * Math.PI / 2)));
+        return new float[]{cx * rd / r, cy * rd / r};
     }
 
     // ------------------------------------------------------------------ colour scope helpers
