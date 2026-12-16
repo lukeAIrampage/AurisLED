@@ -26,7 +26,7 @@ final class ShotMixer {
     private static final int LOOKAHEAD = CHUNK * 3;
     private static final int FLASH = RATE * 110 / 1000;
 
-    static final int SHOT_A = 0, SHOT_B = 1, TAIL = 2, CLICK_UP = 3, CLICK_DOWN = 4;
+    static final int SHOT_A = 0, SHOT_B = 1, TAIL = 2, FLIP = 3, BTN = 6;   // FLIP / BTN: three recorded takes each
 
     private static final class Voice {
         final short[] d;
@@ -37,7 +37,7 @@ final class ShotMixer {
         }
     }
 
-    private final short[][] snd = new short[5][];
+    private final short[][] snd = new short[9][];
     private final ArrayList<Voice> voices = new ArrayList<>();
     private final ArrayList<Long> shots = new ArrayList<>();   // start sample of every shot (for the doors)
     private AudioTrack track;
@@ -56,8 +56,10 @@ final class ShotMixer {
         snd[SHOT_A] = pcm(c, "imp_shot_a");
         snd[SHOT_B] = pcm(c, "imp_shot_b");
         snd[TAIL] = pcm(c, "imp_shot_tail");
-        snd[CLICK_UP] = click(true);
-        snd[CLICK_DOWN] = click(false);
+        for (int i = 0; i < 3; i++) {
+            snd[FLIP + i] = pcm(c, "imp_flip" + i);
+            snd[BTN + i] = pcm(c, "imp_btn_press" + i);
+        }
     }
 
     private static short[] pcm(Context c, String name) {
@@ -76,23 +78,6 @@ final class ShotMixer {
         } catch (Exception e) {
             return new short[0];
         }
-    }
-
-    /** A small mechanical click (stand-in until Bobas' own switch sounds arrive). */
-    private static short[] click(boolean up) {
-        int len = RATE * 70 / 1000;
-        short[] s = new short[len];
-        java.util.Random r = new java.util.Random(up ? 7 : 11);
-        double ph = 0;
-        for (int i = 0; i < len; i++) {
-            double t = i / (double) RATE;
-            double noise = (r.nextDouble() * 2 - 1) * Math.exp(-i / (RATE * 0.002)) * 0.35;
-            double f = (up ? 190 : 150) * Math.pow(60.0 / (up ? 190 : 150), Math.min(1, t / 0.05));
-            ph += 2 * Math.PI * f / RATE;
-            double thump = Math.sin(ph) * 0.25 * Math.exp(-t / 0.018);
-            s[i] = (short) Math.max(-32767, Math.min(32767, (noise + thump) * 32767));
-        }
-        return s;
     }
 
     synchronized void start() {

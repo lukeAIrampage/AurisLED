@@ -980,6 +980,7 @@ final class ImperialPanel extends View {
 
     private static final int T_NONE = 0, T_GEAR = 1, T_SW = 2, T_FIRE = 3, T_BTN = 4, T_COL = 5, T_STRIP = 6, T_LOGO = 7;
     private long tDownT;
+    private int flipRot, btnRot;   // rotate the three recorded takes
     private float tX0, tY0d;
     private int tKind, tIdx;
     private float tY0;
@@ -1017,6 +1018,7 @@ final class ImperialPanel extends View {
                         tKind = T_BTN;
                         tIdx = i;
                         btnPr[i] = true;
+                        mixer.play(ShotMixer.BTN + (btnRot++ % 3));
                     }
                 if (!none && Math.hypot(x - (COL_X + GCX), y - (SC_Y + GCY)) <= GR + 10) {
                     tKind = T_COL;
@@ -1085,7 +1087,7 @@ final class ImperialPanel extends View {
     private void flip(int i, boolean up) {
         tDone = true;
         swUp[i] = up;
-        mixer.play(up ? ShotMixer.CLICK_UP : ShotMixer.CLICK_DOWN);
+        mixer.play(ShotMixer.FLIP + (flipRot++ % 3));
         none = !swUp[0] && !swUp[1];
         if (!none) {
             int want = swUp[0] && swUp[1] ? -1 : swUp[0] ? 0 : 1;
