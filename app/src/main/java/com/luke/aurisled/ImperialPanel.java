@@ -53,7 +53,7 @@ final class ImperialPanel extends View {
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
-    private static final float CAR_X = 45, COL_X = 542, SC_Y = 102, SC = 452, GR = 188;
+    private static final float CAR_X = 45, COL_X = 542, SC_Y = 102, SC = 452, GR = 188, GCX = 225.5f, GCY = 227.2f;   // glass of the photographed colour scope
     private static final float ST_X = 1039, ST_Y = 70, ST_W = 196, ST_H = 600;
     private static final float TOP = 67.1f, BOT = 541.3f, PITCH = 24.259f;
     private static final float[] SW_X = {171.5f, 281.5f};
@@ -768,13 +768,33 @@ final class ImperialPanel extends View {
         // ring
         float[] rp = ringPos();
         if (rp != null) {
+            // targeting reticle: four corner brackets + a small centre cross, phosphor white with a dark edge
+            float x = rp[0], y = rp[1], R = 14, a = 7, g = 3.2f;
+            path.reset();
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2) {
+                    path.moveTo(x + sx * R, y + sy * (R - a));
+                    path.lineTo(x + sx * R, y + sy * R);
+                    path.lineTo(x + sx * (R - a), y + sy * R);
+                }
+            path.moveTo(x - g - 5, y); path.lineTo(x - g, y);
+            path.moveTo(x + g, y); path.lineTo(x + g + 5, y);
+            path.moveTo(x, y - g - 5); path.lineTo(x, y - g);
+            path.moveTo(x, y + g); path.lineTo(x, y + g + 5);
             p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(4);
-            p.setColor(0xFFFFFFFF);
-            p.setShadowLayer(8, 0, 0, 0xB3000000);
-            c.drawCircle(rp[0], rp[1], 15, p);
+            p.setStrokeCap(Paint.Cap.SQUARE);
+            p.setStrokeWidth(4.2f);
+            p.setColor(0x8C000000);
+            c.drawPath(path, p);
+            p.setStrokeWidth(1.8f);
+            p.setColor(0xFFEEF8FF);
+            p.setShadowLayer(7, 0, 0, 0xF27CC4FF);
+            c.drawPath(path, p);
             p.clearShadowLayer();
+            p.setStrokeCap(Paint.Cap.BUTT);
             p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            c.drawCircle(x, y, 1.3f, p);
         }
         if (noneA > 0) {
             p.setColor(0x9E000000);
@@ -823,6 +843,7 @@ final class ImperialPanel extends View {
     private float[] ringPos() {
         if (ring != null) return ring;
         int col = host.zoneColor() & 0xFFFFFF;
+        if (col == 0xFFFFFF) return new float[]{GCX, GCY};
         if (col == ringFor && ringCache != null) return ringCache;
         int r0 = col >> 16 & 255, g0 = col >> 8 & 255, b0 = col & 255;
         float lim = GR * .94f * 113 / 452f, best = Float.MAX_VALUE;
@@ -931,7 +952,7 @@ final class ImperialPanel extends View {
                         tIdx = i;
                         btnPr[i] = true;
                     }
-                if (!none && Math.hypot(x - (COL_X + 226), y - (SC_Y + 226)) <= GR + 10) {
+                if (!none && Math.hypot(x - (COL_X + GCX), y - (SC_Y + GCY)) <= GR + 10) {
                     tKind = T_COL;
                     long now = SystemClock.uptimeMillis();
                     if (now - lastTap < 300) {
@@ -939,7 +960,7 @@ final class ImperialPanel extends View {
                         ring = null;
                         host.onColor(0xFFFFFF, true);
                         ringFor = 0xFFFFFF;
-                        ringCache = new float[]{226, 226};
+                        ringCache = new float[]{GCX, GCY};
                         tDone = true;
                     } else {
                         lastTap = now;
@@ -1005,10 +1026,10 @@ final class ImperialPanel extends View {
     }
 
     private void colorAt(float x, float y, boolean done) {
-        float lx = x - COL_X, ly = y - SC_Y, dx = lx - 226, dy = ly - 226, d = (float) Math.hypot(dx, dy), lim = GR * .94f;
+        float lx = x - COL_X, ly = y - SC_Y, dx = lx - GCX, dy = ly - GCY, d = (float) Math.hypot(dx, dy), lim = GR * .94f;
         if (d > lim) {
-            lx = 226 + dx * lim / d;
-            ly = 226 + dy * lim / d;
+            lx = GCX + dx * lim / d;
+            ly = GCY + dy * lim / d;
         }
         ring = new float[]{lx, ly};
         host.onColor(pick(lx, ly), done);
