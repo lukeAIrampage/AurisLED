@@ -377,7 +377,7 @@ final class ImperialPanel extends View {
     private void drawHolo(Canvas c, long now) {
         if (holoIn == 0) return;
         if (holoOut == 0 && now - holoIn > 4500) holoOut = now;
-        float sx = 1, sy, op;
+        float sx, sy = 1, op;
         if (holoOut != 0) {
             float k = (now - holoOut) / 400f;
             if (k >= 1) {
@@ -385,26 +385,26 @@ final class ImperialPanel extends View {
                 return;
             }
             if (k < .7f) {
-                sy = lerp(1, .02f, k / .7f);
+                sx = lerp(1, .02f, k / .7f);
                 op = 1;
             } else {
-                sy = lerp(.02f, 0, (k - .7f) / .3f);
+                sx = lerp(.02f, 0, (k - .7f) / .3f);
                 op = 1 - (k - .7f) / .3f;
             }
         } else {
             float k = Math.min(1, (now - holoIn) / 750f);
             float e = 1 - (1 - k) * (1 - k);
             if (e < .12f) {
-                sy = lerp(0, .02f, e / .12f);
+                sx = lerp(0, .02f, e / .12f);
                 op = e / .12f;
             } else if (e < .62f) {
-                sy = lerp(.02f, 1.05f, (e - .12f) / .5f);
+                sx = lerp(.02f, 1.05f, (e - .12f) / .5f);
                 op = 1;
             } else if (e < .8f) {
-                sy = lerp(1.05f, .97f, (e - .62f) / .18f);
+                sx = lerp(1.05f, .97f, (e - .62f) / .18f);
                 op = 1;
             } else {
-                sy = lerp(.97f, 1, (e - .8f) / .2f);
+                sx = lerp(.97f, 1, (e - .8f) / .2f);
                 op = 1;
             }
         }
@@ -418,7 +418,7 @@ final class ImperialPanel extends View {
         Canvas w = new Canvas(holoWork);
         holoWork.eraseColor(0);
         Paint tp = new Paint(Paint.FILTER_BITMAP_FLAG);
-        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF78B4FF, PorterDuff.Mode.SRC_IN));
+        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF4A8DFF, PorterDuff.Mode.SRC_IN));
         w.drawBitmap(holoTextSoft, 0, 0, tp);
         Paint mp = new Paint();
         mp.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
@@ -440,7 +440,10 @@ final class ImperialPanel extends View {
         r.set(L, T, L + 500, T + 250);
         c.drawBitmap(holoGlow, null, r, add);
         c.drawBitmap(holoGlow, null, r, add);
-        add.setAlpha(Math.round(255 * .8f * op * fl));
+        c.drawBitmap(holoGlow, null, r, add);
+        c.drawBitmap(holoMid, null, r, add);
+        add.setAlpha(Math.round(255 * .9f * op * fl));
+        c.drawBitmap(holoSoft, null, r, add);
         c.drawBitmap(holoSoft, null, r, add);
         c.drawBitmap(holoSoft, null, r, add);
         // big slow waves now and then + micro jitter on single lines
@@ -463,7 +466,7 @@ final class ImperialPanel extends View {
     }
 
     // ---- hologram bitmaps (500x250, the card's size on the stage)
-    private Bitmap holoText, holoTextSoft, holoGlow, holoSoft, holoMaskB, holoWork;
+    private Bitmap holoText, holoTextSoft, holoGlow, holoMid, holoSoft, holoMaskB, holoWork;
     private float holoWave;
     private long holoWaveT, holoWaveNext;
     private long holoMaskT;
@@ -483,8 +486,9 @@ final class ImperialPanel extends View {
         tp.setTextSize(23);
         tp.setLetterSpacing(6f / 23f);
         g.drawText("\u00A9 2026 BOBAS", 250, 181, tp);
-        holoGlow = blurTint(26, 0xFF1450FF);
-        holoSoft = blurTint(9, 0xFF3D8BFF);
+        holoGlow = blurTint(30, 0xFF0C3CFF);
+        holoMid = blurTint(14, 0xFF0C3CFF);
+        holoSoft = blurTint(8, 0xFF3D7DFF);
         holoTextSoft = blurTint(1.6f, 0xFFFFFFFF);
         holoMaskB = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
         holoWork = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
