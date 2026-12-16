@@ -110,8 +110,9 @@ final class ImperialPanel extends View {
     private boolean firePressed, doors;
     private final boolean[] btnPr = new boolean[3];
     private final float[] actA = new float[3];
-    private int act = -1;
-    private MediaPlayer actMp;
+    // sound buttons run on their own: yellow + amber can play together, red (the Emperor) cancels both and they cancel him
+    private final boolean[] act = new boolean[3];
+    private final MediaPlayer[] actMp = new MediaPlayer[3];
     private float[] ring;             // ring position (scope px), null = find it from the colour
     private int ringFor = -1;
     private long lastTap;
@@ -263,7 +264,7 @@ final class ImperialPanel extends View {
         else {
             mixer.fireUp();
             mixer.stop();
-            stopAct();
+            stopAllButtons();
             if (doors) {
                 doors = false;
                 host.onDoors(false);
@@ -320,7 +321,7 @@ final class ImperialPanel extends View {
         noneA += (target - noneA) * 0.2f;
         if (Math.abs(target - noneA) < 0.01f) noneA = target;
         for (int i = 0; i < 3; i++) {
-            float tg = act == i ? 1 : 0;
+            float tg = act[i] ? 1 : 0;
             actA[i] += (tg - actA[i]) * 0.17f;
             if (Math.abs(tg - actA[i]) < 0.01f) actA[i] = tg;
         }
@@ -896,26 +897,36 @@ final class ImperialPanel extends View {
     // ------------------------------------------------------------------ sound buttons
 
     private void startAct(int i) {
-        stopAct();
-        act = i;
+        if (i == 2) {
+            stopAct(0);
+            stopAct(1);
+        } else stopAct(2);
+        stopAct(i);
+        act[i] = true;
         if (i == 1 && startLoop()) return;   // Vader's breathing: sample-exact seamless loop until pressed again
         int id = getResources().getIdentifier(SND[i], "raw", getContext().getPackageName());
         if (id != 0) {
             try {
-                actMp = MediaPlayer.create(getContext(), id);
-                actMp.setOnCompletionListener(mp -> {
-                    if (actMp == mp) stopAct();
+                MediaPlayer mp0 = MediaPlayer.create(getContext(), id);
+                actMp[i] = mp0;
+                mp0.setOnCompletionListener(mp -> {
+                    if (actMp[i] == mp) stopAct(i);
                 });
-                actMp.start();
+                mp0.start();
                 return;
             } catch (Exception ignored) {
-                actMp = null;
+                actMp[i] = null;
             }
         }
-        h.postDelayed(actEnd, 4000); // no sound yet: glow for 4 s
+        h.postDelayed(actEnd[i], 4000); // no sound yet: glow for 4 s
     }
 
-    private final Runnable actEnd = this::stopAct;
+    private final Runnable[] actEnd = {() -> stopAct(0), () -> stopAct(1), () -> stopAct(2)};
+
+    /** Everything off (the easter egg takes over, the panel goes away). */
+    void stopAllButtons() {
+        for (int i = 0; i < 3; i++) stopAct(i);
+    }
 
     private android.media.AudioTrack loopTrack;
     private short[] loopPcm;
@@ -954,9 +965,9 @@ final class ImperialPanel extends View {
         }
     }
 
-    private void stopAct() {
-        h.removeCallbacks(actEnd);
-        if (loopTrack != null) {
+    private void stopAct(int i) {
+        h.removeCallbacks(actEnd[i]);
+        if (i == 1 && loopTrack != null) {
             try {
                 loopTrack.stop();
                 loopTrack.release();
@@ -964,15 +975,15 @@ final class ImperialPanel extends View {
             }
             loopTrack = null;
         }
-        if (actMp != null) {
+        if (actMp[i] != null) {
             try {
-                actMp.stop();
-                actMp.release();
+                actMp[i].stop();
+                actMp[i].release();
             } catch (Exception ignored) {
             }
-            actMp = null;
+            actMp[i] = null;
         }
-        act = -1;
+        act[i] = false;
         invalidate();
     }
 
@@ -1059,7 +1070,7 @@ final class ImperialPanel extends View {
                 } else if (tKind == T_BTN) {
                     btnPr[tIdx] = false;
                     if (up) {
-                        if (act == tIdx) stopAct();
+                        if (act[tIdx]) stopAct(tIdx);
                         else startAct(tIdx);
                     }
                 } else if (tKind == T_GEAR && up) host.onGear();
