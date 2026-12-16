@@ -53,7 +53,7 @@ final class ImperialPanel extends View {
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
-    private static final float CAR_X = 45, COL_X = 542, SC_Y = 102, SC = 452, GR = 196;
+    private static final float CAR_X = 45, COL_X = 542, SC_Y = 102, SC = 452, GR = 188;
     private static final float ST_X = 1039, ST_Y = 70, ST_W = 196, ST_H = 600;
     private static final float TOP = 67.1f, BOT = 541.3f, PITCH = 24.259f;
     private static final float[] SW_X = {171.5f, 281.5f};
@@ -61,8 +61,6 @@ final class ImperialPanel extends View {
     private static final float FIRE_X = 19, FIRE_Y = 558, FIRE = 124;
     private static final float BTN_Y = 582, BTN_W = 98, BTN_H = 75;
     private static final float[] BTN_X = {609, 719, 829};
-    private static final int[][] LIT = {{0xBFFFFAC8, 0x59FFEB5A, 0x26FFDC3C}, {0xBFFFE196, 0x59FFA014, 0x26FF8C00}, {0xB3FFAA8C, 0x59FF2814, 0x26FF1400}};
-    private static final int[] HALO = {0x52FFE150, 0x52FF9614, 0x52FF2814};
     private static final String[] SND = {"imp_snd_march", "imp_snd_vader", "imp_snd_sidious"};
 
     private final Host host;
@@ -78,8 +76,18 @@ final class ImperialPanel extends View {
     private final Path path = new Path();
     private final Typeface aur;
 
-    private final Bitmap panel, carScope, colCrt, sample, strip, logo, lampOn, lampOff, wOn, wOff, swUpB, swDownB, fire, noise;
-    private final Bitmap[] btn = new Bitmap[3];
+    // ---- the photographed panel: everything off + light layers (added) + patches (switch down, buttons pressed, unlit gauge)
+    private static final String[] LAY = {"l_deska", "l_nogi", "l_btn0", "l_btn1", "l_btn2", "fire_weak", "fire_strong", "l_status", "l_settings",
+            "sw0_down", "sw1_down", "btn0_pr", "btn1_pr", "btn2_pr", "gauge_off"};
+    private static final int[][] LR = {{62, 468, 296, 244}, {173, 468, 285, 244}, {474, 440, 375, 276}, {579, 478, 368, 228}, {677, 439, 401, 281},
+            {34, 456, 209, 256}, {0, 449, 255, 271}, {217, 12, 124, 112}, {931, 0, 135, 128},
+            {161, 561, 99, 123}, {273, 561, 99, 123}, {605, 578, 103, 84}, {716, 578, 102, 84}, {827, 578, 103, 84}, {1090, 124, 87, 504}};
+    private static final int L_DESKA = 0, L_NOGI = 1, L_BTN = 2, L_FIRE = 5, L_FIRE_PR = 6, L_STATUS = 7, L_SETTINGS = 8, P_SW = 9, P_BTN = 11, P_GAUGE = 14;
+    private static final float G_TOP = 137.64f, G_PITCH = 24.191f;
+    private final Bitmap base, sample, noise;
+    private final Bitmap[] lay = new Bitmap[LAY.length];
+    private final Paint add = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final float[] fireA = {1, 0};
     private final BitmapShader noiseShader;
 
     private float s = 1f, ox, oy;
@@ -155,20 +163,10 @@ final class ImperialPanel extends View {
         this.host = host;
         setClickable(true);
         mixer = new ShotMixer(c);
-        panel = bmp("imp_panel");
-        carScope = bmp("imp_scope_car");
-        colCrt = bmp("imp_scope_col_crt");
-        sample = bmp("imp_col_sample");
-        strip = bmp("imp_strip");
-        logo = bmp("imp_logo");
-        lampOn = bmp("imp_lamp_on");
-        lampOff = bmp("imp_lamp_off");
-        wOn = bmp("imp_wlamp_on");
-        wOff = bmp("imp_wlamp_off");
-        swUpB = bmp("imp_sw_up");
-        swDownB = bmp("imp_sw_down");
-        fire = bmp("imp_fire");
-        for (int i = 0; i < 3; i++) btn[i] = bmp("imp_btn" + i);
+        base = bmp("imp2_base");
+        sample = bmp("imp2_col_sample");
+        for (int i = 0; i < LAY.length; i++) lay[i] = bmp("imp2_" + LAY[i]);
+        add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         noise = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
         int[] px = new int[128 * 128];
         for (int i = 0; i < px.length; i++) {
@@ -276,81 +274,73 @@ final class ImperialPanel extends View {
             if (Math.abs(tg - actA[i]) < 0.01f) actA[i] = tg;
         }
 
-        // panel: fills the whole view, the stage sits on it
+        for (int i = 0; i < 2; i++) {
+            float tg = (i == 0) != firePressed ? 1 : 0;
+            fireA[i] += (tg - fireA[i]) * 0.5f;
+        }
+
+        // the photograph fills the whole view, the stage sits on it
         float k = Math.max(getWidth() / 1280f, getHeight() / 720f);
-        blit(c, panel, (getWidth() - 1280 * k) / 2, (getHeight() - 720 * k) / 2, 1280 * k, 720 * k, img);
+        blit(c, base, (getWidth() - 1280 * k) / 2, (getHeight() - 720 * k) / 2, 1280 * k, 720 * k, img);
         c.save();
         c.translate(ox, oy);
         c.scale(s, s);
-        blit(c, panel, 0, 0, 1280, 720, img);
-        drawLines(c);
-
-        // header
-        blit(c, logo, 46, 27, 70, 70, img);
-        boolean lampLit = !statusOk || (t % 1400) < 770;
-        blit(c, lampLit ? lampOn : lampOff, 248, 33, 58, 58, img);
+        blit(c, base, 0, 0, 1280, 720, img);
+        // physical states: switches down, buttons pressed, unlit gauge blocks
+        for (int i = 0; i < 2; i++) if (!swUp[i]) patch(c, P_SW + i);
+        for (int i = 0; i < 3; i++) if (btnPr[i]) patch(c, P_BTN + i);
+        int n = Math.max(1, (int) Math.ceil(host.zoneBrightness() / 5f));
+        if (n < 20) {
+            c.save();
+            c.clipRect(0, 0, 1280, G_TOP - 5.4f + (20 - n) * G_PITCH);
+            patch(c, P_GAUGE);
+            c.restore();
+        }
+        // lights: each one adds its own glow and reflections, and takes them away again when it goes off
+        if (swUp[0]) light(c, L_DESKA, 1);
+        if (swUp[1]) light(c, L_NOGI, 1);
+        for (int i = 0; i < 3; i++) light(c, L_BTN + i, actA[i]);
+        light(c, L_FIRE, fireA[0]);
+        light(c, L_FIRE_PR, fireA[1]);
+        light(c, L_STATUS, !statusOk || (t % 1400) < 770 ? 1 : 0);
+        light(c, L_SETTINGS, (t % 2400) < 1200 ? 1 : 0);
         drawStatus(c);
-        blit(c, (t % 2400) < 1200 ? wOn : wOff, 972, 33, 58, 58, img);
 
         drawCarScope(c, t, now);
         drawColScope(c, t);
         drawStrip(c);
-        for (int i = 0; i < 2; i++) drawSwitch(c, i);
-        drawFire(c);
-        for (int i = 0; i < 3; i++) drawButton(c, i);
         c.restore();
     }
 
-    private void drawLines(Canvas c) {
-        p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1.6f);
-        p.setStrokeJoin(Paint.Join.MITER);
-        p.setShader(null);
-        p.clearShadowLayer();
-        p.setColor(0x9EE2E6EA);
-        poly(c, 155, 586, 171, 570, 387, 570, 387, 696, 373, 710, 155, 710);
-        poly(c, 595, 576, 925, 576, 941, 592, 941, 669, 595, 669);
-        c.drawLine(387, 684, 595, 684, p);
-        path.reset();
-        path.moveTo(387, 691);
-        path.lineTo(550, 691);
-        path.lineTo(558, 699);
-        path.lineTo(595, 699);
-        c.drawPath(path, p);
-        c.drawLine(530, 62, 961, 62, p);
-        c.drawLine(530, 68, 710, 68, p);
-        p.setStyle(Paint.Style.FILL);
-        p.setColor(0xBFE2E6EA);
-        c.drawCircle(530, 62, 2.6f, p);
-        c.drawCircle(387, 684, 2.4f, p);
-        p.setStyle(Paint.Style.STROKE);
-        p.setColor(0xD9E0412C);
-        poly(c, 528, 586, 544, 570, 990, 570, 1010, 590, 1010, 690, 550, 690, 528, 668);
-        p.setStyle(Paint.Style.FILL);
+    private void patch(Canvas c, int i) {
+        int[] q = LR[i];
+        blit(c, lay[i], q[0], q[1], q[2], q[3], img);
     }
 
-    private void poly(Canvas c, float... xy) {
-        path.reset();
-        path.moveTo(xy[0], xy[1]);
-        for (int i = 2; i < xy.length; i += 2) path.lineTo(xy[i], xy[i + 1]);
-        path.close();
-        c.drawPath(path, p);
+    private void light(Canvas c, int i, float a) {
+        if (a <= 0.01f) return;
+        int[] q = LR[i];
+        add.setAlpha(Math.round(Math.min(1, a) * 255));
+        blit(c, lay[i], q[0], q[1], q[2], q[3], add);
     }
 
     private void drawStatus(Canvas c) {
         txt.setTypeface(aur);
-        txt.setTextSize(24);
+        txt.setTextSize(20);
         txt.setTextAlign(Paint.Align.LEFT);
-        txt.setLetterSpacing(1f / 24f);
+        txt.setLetterSpacing(1f / 20f);
         Paint.FontMetrics fm = txt.getFontMetrics();
-        float y = 46 + (-fm.ascent);
+        float y = 62 - (fm.ascent + fm.descent) / 2;   // centred in the panel's display window
+        c.save();
+        c.clipRect(312, 46, 490, 79);
         txt.setColor(0xFFFF3B30);
         txt.setShadowLayer(14, 0, 0, 0x80FF281E);
-        c.drawText(statusText, 311, y, txt);
+        c.drawText(statusText, 318, y, txt);
         txt.setShadowLayer(6, 0, 0, 0xCCFF3B30);
-        c.drawText(statusText, 311, y, txt);
+        c.drawText(statusText, 318, y, txt);
         txt.clearShadowLayer();
         txt.setLetterSpacing(0);
+        c.restore();
     }
 
     private void tickFx(long now) {
@@ -458,7 +448,6 @@ final class ImperialPanel extends View {
     private void drawCarScope(Canvas c, float t, long now) {
         c.save();
         c.translate(CAR_X, SC_Y);
-        blit(c, carScope, 0, 0, SC, SC, img);
         // readouts (pale blue Aurebesh)
         txt.setTypeface(aur);
         txt.setTextSize(11);
@@ -519,19 +508,19 @@ final class ImperialPanel extends View {
         // CRT life: grain, flicker, scan band (inside the glass only)
         c.save();
         path.reset();
-        path.addCircle(226, 226, GR, Path.Direction.CW);
+        path.addCircle(226.5f, 227, GR, Path.Direction.CW);
         c.clipPath(path);
         if (noneA < 1) {
             grain(c, carGrA * (1 - noneA), gx, gy);
             scr.setColor(0xFFFFFFFF);
             scr.setAlpha(Math.round(carFl * 255 * (1 - noneA)));
-            c.drawCircle(226, 226, GR, scr);
+            c.drawCircle(226.5f, 227, GR, scr);
             scr.setAlpha(255);
         }
         c.restore();
         c.save();
         path.reset();
-        path.addCircle(226, 226, 200, Path.Direction.CW);
+        path.addCircle(226.5f, 227, 190, Path.Direction.CW);
         c.clipPath(path);
         scan(c, t);
         c.restore();
@@ -541,11 +530,10 @@ final class ImperialPanel extends View {
     private void drawColScope(Canvas c, float t) {
         c.save();
         c.translate(COL_X, SC_Y);
-        blit(c, colCrt, 0, 0, SC, SC, img);
         if (noneA < 1) {
             c.save();
             path.reset();
-            path.addCircle(226, 226, GR, Path.Direction.CW);
+            path.addCircle(226.5f, 227, GR, Path.Direction.CW);
             c.clipPath(path);
             float k = 1 - noneA;
             grain(c, colGrA * k, cgx, cgy);
@@ -561,7 +549,7 @@ final class ImperialPanel extends View {
             c.restore();
             c.save();
             path.reset();
-            path.addCircle(226, 226, 200, Path.Direction.CW);
+            path.addCircle(226.5f, 227, 190, Path.Direction.CW);
             c.clipPath(path);
             scan(c, t + 1300);
             c.restore();
@@ -580,31 +568,14 @@ final class ImperialPanel extends View {
         if (noneA > 0) {
             p.setColor(0x9E000000);
             p.setAlpha(Math.round(0x9E * noneA));
-            c.drawCircle(226, 226, GR, p);
+            c.drawCircle(225.5f, 227, 191, p);
             p.setAlpha(255);
         }
         c.restore();
     }
 
     private void drawStrip(Canvas c) {
-        c.save();
-        c.translate(ST_X, ST_Y);
-        blit(c, strip, 0, 0, ST_W, ST_H, img);
-        int n = (int) Math.ceil(host.zoneBrightness() / 5f);
-        if (n < 1) n = 1;
-        for (int i = 0; i < 20 - n; i++) {
-            float y = TOP - 5.5f + i * PITCH;
-            p.setColor(0xFF15171A);
-            c.drawRect(56, y, 56 + 79, y + 24.3f, p);
-            p.setColor(0xFF1B1E22);
-            c.drawRect(63, y + 5.5f, 63 + 65, y + 5.5f + 13.2f, p);
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(1);
-            p.setColor(0x08FFFFFF);
-            c.drawRect(63.5f, y + 6f, 63 + 64.5f, y + 5.5f + 12.7f, p);
-            p.setStyle(Paint.Style.FILL);
-        }
-        r.set(14, 15, ST_W - 14, ST_H - 15);
+        r.set(1058, 99, 1207, 641);   // the gauge's screen in the photograph
         if (noneA < 1) {
             float k = 1 - noneA;
             Matrix m = new Matrix();
@@ -612,118 +583,18 @@ final class ImperialPanel extends View {
             noiseShader.setLocalMatrix(m);
             scr.setShader(noiseShader);
             scr.setAlpha(Math.round(stGrA * 255 * k));
-            c.drawRoundRect(r, 11, 11, scr);
+            c.drawRoundRect(r, 8, 8, scr);
             scr.setShader(null);
             scr.setColor(0xFFFFFFFF);
             scr.setAlpha(Math.round(stFl * 255 * k));
-            c.drawRoundRect(r, 11, 11, scr);
+            c.drawRoundRect(r, 8, 8, scr);
             scr.setAlpha(255);
         }
         if (noneA > 0) {
-            r.set(12, 13, ST_W - 12, ST_H - 13);
             p.setColor(0xFF000000);
             p.setAlpha(Math.round(0x9E * noneA));
-            c.drawRoundRect(r, 12, 12, p);
+            c.drawRoundRect(r, 8, 8, p);
             p.setAlpha(255);
-        }
-        c.restore();
-    }
-
-    private void drawSwitch(Canvas c, int i) {
-        float x = SW_X[i];
-        blit(c, swUp[i] ? swUpB : swDownB, x, SW_Y, SW_W, SW_H, img);
-        if (!swUp[i]) return;
-        float cx = x + 44.2f, cy = SW_Y + 19.8f;
-        scr.setShader(new RadialGradient(cx, cy, 75, new int[]{0xE6FFC850, 0x66FFA028, 0x24FF8C14, 0x00FF8200},
-                new float[]{0f, .22f / .68f, .45f / .68f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, 75, scr);
-        scr.setShader(new RadialGradient(cx, cy, 16, new int[]{0xFFFFFFFF, 0xFFFFF4C0, 0xFFFFD060, 0xCCFFAA1E, 0x00FF8C00},
-                new float[]{0f, .25f / .75f, .45f / .75f, .6f / .75f, 1f}, Shader.TileMode.CLAMP));
-        c.drawCircle(cx, cy, 16, scr);
-        scr.setShader(null);
-    }
-
-    private static ColorMatrixColorFilter light(float bright, float sat) {
-        ColorMatrix m = new ColorMatrix();
-        m.setSaturation(sat);
-        ColorMatrix b = new ColorMatrix();
-        b.setScale(bright, bright, bright, 1);
-        m.postConcat(b);
-        return new ColorMatrixColorFilter(m);
-    }
-
-    private void drawFire(Canvas c) {
-        blit(c, fire, FIRE_X, FIRE_Y, FIRE, FIRE, img);
-        float cx = FIRE_X + FIRE * .497f, cy = FIRE_Y + FIRE * .498f;
-        float k = firePressed ? 1.31f : 1.36f;
-        c.save();
-        c.translate(cx, cy);
-        c.scale(k, k);
-        c.translate(-cx, -cy);
-        path.reset();
-        path.addCircle(cx, cy, FIRE * .28f, Path.Direction.CW);
-        c.clipPath(path);
-        Paint f = new Paint(img);
-        if (firePressed) f.setColorFilter(light(1.22f, 1f));
-        blit(c, fire, FIRE_X, FIRE_Y, FIRE, FIRE, f);
-        c.restore();
-        // dark lip where the big button meets the casing
-        p.setStyle(Paint.Style.STROKE);
-        p.setColor(0x33000000);
-        p.setStrokeWidth(7);
-        c.drawCircle(cx, cy, FIRE * .4f + 1, p);
-        p.setColor(0x8C000000);
-        p.setStrokeWidth(2);
-        c.drawCircle(cx, cy, FIRE * .4f, p);
-        p.setStyle(Paint.Style.FILL);
-    }
-
-    private void drawButton(Canvas c, int i) {
-        float x = BTN_X[i], y = BTN_Y;
-        blit(c, btn[i], x, y, BTN_W, BTN_H, img);
-        float fl0 = x + 9.5f, ft = y + 10.5f, fr = x + 87.5f, fb = y + 65.5f;
-        float a = actA[i];
-        c.save();
-        r.set(fl0, ft, fr, fb);
-        c.clipRect(r);
-        if (btnPr[i]) {
-            c.translate(0, 1);
-            c.scale(.985f, .985f, (fl0 + fr) / 2, (ft + fb) / 2);
-        }
-        Paint f = new Paint(img);
-        float br = btnPr[i] ? .72f : 1f;
-        br *= 1 + .35f * a;
-        if (br != 1f || a > 0) f.setColorFilter(light(br, 1 + .25f * a));
-        blit(c, btn[i], x, y, BTN_W, BTN_H, f);
-        c.restore();
-        if (a > 0) {
-            // lit insert
-            float cx = (fl0 + fr) / 2, cy = ft + (fb - ft) * .45f, rad = (float) Math.hypot(fr - fl0, fb - ft) / 2;
-            scr.setShader(new RadialGradient(cx, cy, rad, LIT[i], new float[]{0f, .6f, 1f}, Shader.TileMode.CLAMP));
-            scr.setAlpha(Math.round(255 * a));
-            r.set(fl0, ft, fr, fb);
-            c.drawRoundRect(r, 2, 2, scr);
-            // halo on the panel
-            float hx = x + BTN_W / 2, hy = y + BTN_H / 2;
-            c.save();
-            c.scale(1, .85f, hx, hy);
-            scr.setShader(new RadialGradient(hx, hy, BTN_W * .75f, new int[]{HALO[i], 0x00000000}, null, Shader.TileMode.CLAMP));
-            c.drawCircle(hx, hy, BTN_W * .75f, scr);
-            c.restore();
-            scr.setShader(null);
-            scr.setAlpha(255);
-        }
-        if (btnPr[i]) {
-            p.setStyle(Paint.Style.STROKE);
-            p.setColor(0x80000000);
-            p.setStrokeWidth(4);
-            r.set(fl0 + 1, ft + 1.5f, fr - 1, fb - 1);
-            c.drawRect(r, p);
-            p.setColor(0x59000000);
-            p.setStrokeWidth(2);
-            r.set(fl0 + 3, ft + 4, fr - 3, fb - 3);
-            c.drawRect(r, p);
-            p.setStyle(Paint.Style.FILL);
         }
     }
 
