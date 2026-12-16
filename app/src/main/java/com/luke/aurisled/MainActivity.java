@@ -371,6 +371,22 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 Anim.on = on;
                 cards.refreshAnim();
             }
+
+            @Override
+            public void onTest(int zone, int rgb) {
+                // raw command straight to the controller, full brightness, no easing
+                ble.send("test", Led.color(rgb, zone));
+            }
+
+            @Override
+            public void onTestRestore() {
+                engine.resendAll();
+                // a tested door channel (0x20) gets the dash colour back too (the doors follow the dash)
+                Zone dash = Zone.byCode(zones, Zone.DASH);
+                int c = dash.color, k = dash.brightness;
+                int rgb = (((c >> 16 & 255) * k / 100) << 16) | (((c >> 8 & 255) * k / 100) << 8) | ((c & 255) * k / 100);
+                ble.send("test", Led.color(rgb, 0x20));
+            }
         });
     }
 

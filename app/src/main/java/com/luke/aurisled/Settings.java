@@ -23,6 +23,12 @@ final class Settings {
         void onBackground(int mode);
 
         void onUiAnimation(boolean on);
+
+        /** Channel test: send one colour (0xRRGGBB, 0 = off) to one raw zone byte. */
+        void onTest(int zone, int rgb);
+
+        /** Channel test over: the lights go back to the app's colours. */
+        void onTestRestore();
     }
 
     private static final PathInterpolator SOFT = new PathInterpolator(0.4f, 0f, 0.2f, 1f);
@@ -172,6 +178,24 @@ final class Settings {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics()));
     }
 
+    /** Small rounded button for the channel test. */
+    private static TextView chip(Context c, String s, int bgColor) {
+        TextView t = label(c, s, 12, 0xFFFFFFFF);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(c, 12), dp(c, 9), dp(c, 12), dp(c, 9));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(bgColor);
+        g.setCornerRadius(dp(c, 10));
+        t.setBackground(g);
+        return t;
+    }
+
+    private static LinearLayout.LayoutParams gapLp(Context c, float left) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.leftMargin = dp(c, left);
+        return p;
+    }
+
     private static TextView label(Context c, String s, float sp, int color) {
         TextView t = new TextView(c);
         t.setText(s);
@@ -270,6 +294,57 @@ final class Settings {
         row.addView(tg, new LinearLayout.LayoutParams(dp(c, 66), dp(c, 44)));
         card.addView(row);
 
+        // ---- TEST KANAŁÓW: find which zone byte drives the doors on their own
+        View line2 = new View(c);
+        line2.setBackgroundColor(0x14FFFFFF);
+        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(c, 1) / 2));
+        l2.topMargin = dp(c, 6);
+        l2.bottomMargin = dp(c, 12);
+        card.addView(line2, l2);
+        card.addView(label(c, "TEST KANAŁÓW", 12, 0x99FFFFFF));
+        final int[] zone = {0x20};
+        final boolean[] tested = {false};
+        LinearLayout tz = new LinearLayout(c);
+        tz.setOrientation(LinearLayout.HORIZONTAL);
+        tz.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams tzl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tzl.topMargin = dp(c, 10);
+        card.addView(tz, tzl);
+        final TextView code = chip(c, "", 0x1FFFFFFF);
+        code.setMinWidth(dp(c, 84));
+        final Runnable showCode = () -> code.setText(String.format("0x%02X", zone[0]));
+        showCode.run();
+        TextView minus = chip(c, "\u2039", 0x12FFFFFF), plus = chip(c, "\u203A", 0x12FFFFFF);
+        minus.setOnClickListener(v -> { zone[0] = (zone[0] + 255) % 256; showCode.run(); });
+        plus.setOnClickListener(v -> { zone[0] = (zone[0] + 1) % 256; showCode.run(); });
+        tz.addView(minus);
+        tz.addView(code, gapLp(c, 6));
+        tz.addView(plus, gapLp(c, 6));
+        int[] quick = {0x10, 0x20, 0x40};
+        for (final int q : quick) {
+            TextView b = chip(c, String.format("0x%02X", q), 0x12FFFFFF);
+            b.setOnClickListener(v -> { zone[0] = q; showCode.run(); });
+            tz.addView(b, gapLp(c, q == 0x10 ? 18 : 6));
+        }
+        LinearLayout tc = new LinearLayout(c);
+        tc.setOrientation(LinearLayout.HORIZONTAL);
+        tc.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tcl.topMargin = dp(c, 8);
+        card.addView(tc, tcl);
+        String[] cn = {"CZERWONY", "ZIELONY", "NIEBIESKI", "BIAŁY", "ZGAŚ"};
+        int[] cv = {0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF, 0x000000};
+        int[] cb = {0x55FF3030, 0x5530FF50, 0x553060FF, 0x40FFFFFF, 0x12FFFFFF};
+        for (int i = 0; i < cn.length; i++) {
+            final int rgb = cv[i];
+            TextView b = chip(c, cn[i], cb[i]);
+            b.setOnClickListener(v -> { tested[0] = true; l.onTest(zone[0], rgb); });
+            tc.addView(b, i == 0 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) : gapLp(c, 6));
+        }
+        TextView back = chip(c, "PRZYWRÓĆ", 0x12FFFFFF);
+        back.setOnClickListener(v -> { tested[0] = false; l.onTestRestore(); });
+        tc.addView(back, gapLp(c, 18));
+
         // centred on the screen
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         dim.addView(card, lp);
@@ -279,8 +354,11 @@ final class Settings {
         card.setScaleY(0.96f);
         card.animate().scaleX(1f).scaleY(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
         dim.animate().alpha(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
-        dim.setOnClickListener(v -> dim.animate().alpha(0f).setDuration(Anim.ms(220)).setInterpolator(SOFT)
-                .withEndAction(() -> root.removeView(dim)).start());
+        dim.setOnClickListener(v -> {
+            if (tested[0]) l.onTestRestore(); // closing the menu puts your colours back
+            dim.animate().alpha(0f).setDuration(Anim.ms(220)).setInterpolator(SOFT)
+                    .withEndAction(() -> root.removeView(dim)).start();
+        });
     }
 
     private static void paintTiles(Context c, GradientDrawable[] frames, TextView[] names, int sel) {

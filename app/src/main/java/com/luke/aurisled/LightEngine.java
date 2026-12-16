@@ -79,6 +79,12 @@ final class LightEngine {
         handler.post(tick);
     }
 
+    /** Send every zone's current colour again (after a channel test overwrote the lights). */
+    void resendAll() {
+        for (State st : states.values()) st.lastSent = -1;
+        start();
+    }
+
     void stop() {
         running = false;
         handler.removeCallbacks(tick);
