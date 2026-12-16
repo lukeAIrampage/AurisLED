@@ -53,14 +53,14 @@ final class ImperialPanel extends View {
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
-    private static final float CAR_X = 30, COL_X = 532, SC_Y = 102, SC = 452, GR = 196;
-    private static final float ST_X = 1046, ST_Y = 70, ST_W = 196, ST_H = 600;
+    private static final float CAR_X = 45, COL_X = 542, SC_Y = 102, SC = 452, GR = 196;
+    private static final float ST_X = 1039, ST_Y = 70, ST_W = 196, ST_H = 600;
     private static final float TOP = 67.1f, BOT = 541.3f, PITCH = 24.259f;
-    private static final float[] SW_X = {156.5f, 266.5f};
+    private static final float[] SW_X = {171.5f, 281.5f};
     private static final float SW_Y = 563, SW_W = 89, SW_H = 137;
-    private static final float FIRE_X = 4, FIRE_Y = 558, FIRE = 124;
+    private static final float FIRE_X = 19, FIRE_Y = 558, FIRE = 124;
     private static final float BTN_Y = 582, BTN_W = 98, BTN_H = 75;
-    private static final float[] BTN_X = {599, 709, 819};
+    private static final float[] BTN_X = {609, 719, 829};
     private static final int[][] LIT = {{0xBFFFFAC8, 0x59FFEB5A, 0x26FFDC3C}, {0xBFFFE196, 0x59FFA014, 0x26FF8C00}, {0xB3FFAA8C, 0x59FF2814, 0x26FF1400}};
     private static final int[] HALO = {0x52FFE150, 0x52FF9614, 0x52FF2814};
     private static final String[] SND = {"imp_snd_march", "imp_snd_vader", "imp_snd_sidious"};
@@ -286,11 +286,11 @@ final class ImperialPanel extends View {
         drawLines(c);
 
         // header
-        blit(c, logo, 31, 27, 70, 70, img);
+        blit(c, logo, 46, 27, 70, 70, img);
         boolean lampLit = !statusOk || (t % 1400) < 770;
-        blit(c, lampLit ? lampOn : lampOff, 233, 33, 58, 58, img);
+        blit(c, lampLit ? lampOn : lampOff, 248, 33, 58, 58, img);
         drawStatus(c);
-        blit(c, (t % 2400) < 1200 ? wOn : wOff, 979, 33, 58, 58, img);
+        blit(c, (t % 2400) < 1200 ? wOn : wOff, 972, 33, 58, 58, img);
 
         drawCarScope(c, t, now);
         drawColScope(c, t);
@@ -308,26 +308,26 @@ final class ImperialPanel extends View {
         p.setShader(null);
         p.clearShadowLayer();
         p.setColor(0x9EE2E6EA);
-        poly(c, 140, 586, 156, 570, 372, 570, 372, 696, 358, 710, 140, 710);
-        poly(c, 585, 576, 915, 576, 931, 592, 931, 669, 585, 669);
-        c.drawLine(372, 684, 585, 684, p);
+        poly(c, 155, 586, 171, 570, 387, 570, 387, 696, 373, 710, 155, 710);
+        poly(c, 595, 576, 925, 576, 941, 592, 941, 669, 595, 669);
+        c.drawLine(387, 684, 595, 684, p);
         path.reset();
-        path.moveTo(372, 691);
-        path.lineTo(540, 691);
-        path.lineTo(548, 699);
-        path.lineTo(585, 699);
+        path.moveTo(387, 691);
+        path.lineTo(550, 691);
+        path.lineTo(558, 699);
+        path.lineTo(595, 699);
         c.drawPath(path, p);
-        c.drawLine(520, 62, 968, 62, p);
-        c.drawLine(520, 68, 700, 68, p);
+        c.drawLine(530, 62, 961, 62, p);
+        c.drawLine(530, 68, 710, 68, p);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xBFE2E6EA);
-        c.drawCircle(520, 62, 2.6f, p);
-        c.drawCircle(372, 684, 2.4f, p);
+        c.drawCircle(530, 62, 2.6f, p);
+        c.drawCircle(387, 684, 2.4f, p);
         p.setStyle(Paint.Style.STROKE);
         p.setColor(0xD9E0412C);
-        poly(c, 518, 586, 534, 570, 980, 570, 1000, 590, 1000, 690, 540, 690, 518, 668);
-        c.drawCircle(66, 620, 66, p);
-        c.drawLine(132, 620, 140, 620, p);
+        poly(c, 528, 586, 544, 570, 990, 570, 1010, 590, 1010, 690, 550, 690, 528, 668);
+        c.drawCircle(81, 620, 66, p);
+        c.drawLine(147, 620, 155, 620, p);
         p.setStyle(Paint.Style.FILL);
     }
 
@@ -348,9 +348,9 @@ final class ImperialPanel extends View {
         float y = 46 + (-fm.ascent);
         txt.setColor(0xFFFF3B30);
         txt.setShadowLayer(14, 0, 0, 0x80FF281E);
-        c.drawText(statusText, 296, y, txt);
+        c.drawText(statusText, 311, y, txt);
         txt.setShadowLayer(6, 0, 0, 0xCCFF3B30);
-        c.drawText(statusText, 296, y, txt);
+        c.drawText(statusText, 311, y, txt);
         txt.clearShadowLayer();
         txt.setLetterSpacing(0);
     }
@@ -824,14 +824,14 @@ final class ImperialPanel extends View {
                 mixer.start();
                 tKind = T_NONE;
                 tDone = false;
-                if (x >= 970 && x <= 1046 && y >= 24 && y <= 100) tKind = T_GEAR;
+                if (x >= 963 && x <= 1039 && y >= 24 && y <= 100) tKind = T_GEAR;
                 for (int i = 0; i < 2; i++)
                     if (x >= SW_X[i] && x <= SW_X[i] + SW_W && y >= SW_Y && y <= SW_Y + SW_H) {
                         tKind = T_SW;
                         tIdx = i;
                         tY0 = y;
                     }
-                if (Math.hypot(x - 66, y - 620) <= 62) {
+                if (Math.hypot(x - 81, y - 620) <= 62) {
                     tKind = T_FIRE;
                     firePressed = true;
                     mixer.fireDown();
