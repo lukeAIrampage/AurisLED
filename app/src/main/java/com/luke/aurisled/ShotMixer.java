@@ -47,6 +47,10 @@ final class ShotMixer {
     private boolean held, releaseReq;
     private long t0;
     private int n;
+    // brightness sub tone: a quiet low hum whose pitch follows the gauge level
+    private volatile float toneHzT = 80, toneGT = 0;
+    private float toneHz = 80, toneG = 0;
+    private double ph1, ph2;
 
     ShotMixer(Context c) {
         snd[SHOT_A] = pcm(c, "imp_shot_a");
@@ -167,6 +171,24 @@ final class ShotMixer {
         voices.add(new Voice(snd[id], written));
     }
 
+    private static float hz(int level) {
+        return (float) (40 * Math.pow(2, 2 * level / 100.0));   // 2 octaves: 40 Hz at 0 %, 160 Hz at 100 %
+    }
+
+    void toneOn(int level) {
+        toneHzT = hz(level);
+        if (toneG < 0.001f) toneHz = toneHzT;
+        toneGT = 0.16f;
+    }
+
+    void toneSet(int level) {
+        toneHzT = hz(level);
+    }
+
+    void toneOff() {
+        toneGT = 0;
+    }
+
     /** True while a shot is audible right now (the first 110 ms of it): the doors flash green. */
     synchronized boolean doorsOn() {
         if (track == null || shots.isEmpty()) return false;
@@ -233,6 +255,20 @@ final class ShotMixer {
                         if (k < 0 || k >= vc.d.length) continue;
                         mix[i] += vc.d[(int) k] / 32768f;
                     }
+                }
+            }
+            float gT = toneGT, fT = toneHzT;
+            if (toneG > 0.0001f || gT > 0) {
+                float ga = (float) Math.exp(-1.0 / (RATE * (gT > toneG ? 0.025 : 0.06)));
+                float fa = (float) Math.exp(-1.0 / (RATE * 0.035));
+                for (int i = 0; i < CHUNK; i++) {
+                    toneG = gT + (toneG - gT) * ga;
+                    toneHz = fT + (toneHz - fT) * fa;
+                    ph1 += 2 * Math.PI * toneHz / RATE;
+                    ph2 += 4 * Math.PI * toneHz / RATE;
+                    if (ph1 > 2 * Math.PI) ph1 -= 2 * Math.PI;
+                    if (ph2 > 2 * Math.PI) ph2 -= 2 * Math.PI;
+                    mix[i] += toneG * (float) (Math.sin(ph1) + 0.22 * Math.sin(ph2));
                 }
             }
             for (int i = 0; i < CHUNK; i++) {

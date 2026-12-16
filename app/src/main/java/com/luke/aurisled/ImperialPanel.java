@@ -1035,7 +1035,7 @@ final class ImperialPanel extends View {
                 }
                 if (!none && x >= ST_X && x <= ST_X + ST_W && y >= ST_Y && y <= ST_Y + ST_H) {
                     tKind = T_STRIP;
-                    brightnessAt(y, false);
+                    mixer.toneOn(brightnessAt(y, false));
                 }
                 invalidate();
                 return true;
@@ -1046,7 +1046,7 @@ final class ImperialPanel extends View {
                     if (dy < -22 && !swUp[tIdx]) flip(tIdx, true);
                     else if (dy > 22 && swUp[tIdx]) flip(tIdx, false);
                 } else if (tKind == T_COL && !tDone) colorAt(x, y, false);
-                else if (tKind == T_STRIP) brightnessAt(y, false);
+                else if (tKind == T_STRIP) mixer.toneSet(brightnessAt(y, false));
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
@@ -1070,7 +1070,10 @@ final class ImperialPanel extends View {
                     }
                 }
                 else if (tKind == T_COL && !tDone) colorAt(x, y, true);
-                else if (tKind == T_STRIP) brightnessAt(y, true);
+                else if (tKind == T_STRIP) {
+                    brightnessAt(y, true);
+                    mixer.toneOff();
+                }
                 tKind = T_NONE;
                 invalidate();
                 return true;
@@ -1106,11 +1109,12 @@ final class ImperialPanel extends View {
         }
     }
 
-    private void brightnessAt(float y, boolean done) {
+    private int brightnessAt(float y, boolean done) {
         float ly = y - ST_Y;
         float v = (BOT - ly) / (BOT - TOP) * 100;
         int b = (int) (Math.ceil(v / 5) * 5);
         b = Math.max(5, Math.min(100, b));
         host.onBrightness(b, done);
+        return b;
     }
 }
