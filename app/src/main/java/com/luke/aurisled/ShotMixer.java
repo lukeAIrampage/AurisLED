@@ -244,8 +244,8 @@ final class ShotMixer {
             }
             float gT = toneGT, fT = toneHzT;
             if (toneG > 0.0001f || gT > 0) {
-                float ga = (float) Math.exp(-1.0 / (RATE * (gT > toneG ? 0.025 : 0.06)));
-                float fa = (float) Math.exp(-1.0 / (RATE * 0.035));
+                float ga = (float) Math.exp(-1.0 / (RATE * (gT > toneG ? 0.06 : 0.16)));
+                float fa = (float) Math.exp(-1.0 / (RATE * 0.06));
                 for (int i = 0; i < CHUNK; i++) {
                     toneG = gT + (toneG - gT) * ga;
                     toneHz = fT + (toneHz - fT) * fa;
