@@ -61,7 +61,7 @@ final class ImperialPanel extends View {
     private static final float FIRE_X = 19, FIRE_Y = 558, FIRE = 124;
     private static final float BTN_Y = 582, BTN_W = 98, BTN_H = 75;
     private static final float[] BTN_X = {609, 719, 829};
-    private static final String[] SND = {"imp_snd_march", "imp_snd_vader", "imp_snd_sidious"};
+    private static final String[] SND = {"imp_snd_march", "imp_snd_vader_loop", "imp_snd_sidious"};
 
     private final Host host;
     private final ShotMixer mixer;
@@ -897,6 +897,7 @@ final class ImperialPanel extends View {
     private void startAct(int i) {
         stopAct();
         act = i;
+        if (i == 1 && startLoop()) return;   // Vader's breathing: sample-exact seamless loop until pressed again
         int id = getResources().getIdentifier(SND[i], "raw", getContext().getPackageName());
         if (id != 0) {
             try {
@@ -915,8 +916,53 @@ final class ImperialPanel extends View {
 
     private final Runnable actEnd = this::stopAct;
 
+    private android.media.AudioTrack loopTrack;
+    private short[] loopPcm;
+
+    private boolean startLoop() {
+        try {
+            if (loopPcm == null) {
+                java.io.InputStream in = getResources().openRawResource(getResources().getIdentifier("imp_snd_vader_loop", "raw", getContext().getPackageName()));
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] b = new byte[16384];
+                int k;
+                while ((k = in.read(b)) > 0) bo.write(b, 0, k);
+                in.close();
+                byte[] a = bo.toByteArray();
+                loopPcm = new short[a.length / 2];
+                for (int j = 0; j < loopPcm.length; j++) loopPcm[j] = (short) ((a[2 * j] & 255) | (a[2 * j + 1] << 8));
+            }
+            loopTrack = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder()
+                            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(32000)
+                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(loopPcm.length * 2)
+                    .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                    .build();
+            loopTrack.write(loopPcm, 0, loopPcm.length);
+            loopTrack.setLoopPoints(0, loopPcm.length, -1);
+            loopTrack.play();
+            return true;
+        } catch (Exception e) {
+            loopTrack = null;
+            return false;
+        }
+    }
+
     private void stopAct() {
         h.removeCallbacks(actEnd);
+        if (loopTrack != null) {
+            try {
+                loopTrack.stop();
+                loopTrack.release();
+            } catch (Exception ignored) {
+            }
+            loopTrack = null;
+        }
         if (actMp != null) {
             try {
                 actMp.stop();
