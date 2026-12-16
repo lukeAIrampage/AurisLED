@@ -157,7 +157,7 @@ final class ShotMixer {
     }
 
     private static float hz(int level) {
-        return (float) (40 * Math.pow(2, 2 * level / 100.0));   // 2 octaves: 40 Hz at 0 %, 160 Hz at 100 %
+        return (float) (40 * Math.pow(2, level / 100.0));   // 1 octave: 40 Hz at 0 %, 80 Hz at 100 %
     }
 
     void toneOn(int level) {
