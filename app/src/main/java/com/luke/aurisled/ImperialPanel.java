@@ -52,7 +52,7 @@ final class ImperialPanel extends View {
         void onDoors(boolean green);
     }
 
-    // ---- layout (design px)
+    // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
     private static final float CAR_X = 30, COL_X = 532, SC_Y = 114, SC = 452, GR = 196;
     private static final float ST_X = 1046, ST_Y = 70, ST_W = 196, ST_H = 600;
     private static final float TOP = 67.1f, BOT = 541.3f, PITCH = 24.259f;
