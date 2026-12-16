@@ -377,41 +377,34 @@ final class ImperialPanel extends View {
     private void drawHolo(Canvas c, long now) {
         if (holoIn == 0) return;
         if (holoOut == 0 && now - holoIn > 4500) holoOut = now;
-        float sx, sy, op;
+        float sx = 1, sy, op;
         if (holoOut != 0) {
             float k = (now - holoOut) / 400f;
             if (k >= 1) {
                 holoIn = holoOut = 0;
                 return;
             }
-            if (k < .45f) {
-                sx = 1;
-                sy = lerp(1, .015f, k / .45f);
+            if (k < .7f) {
+                sy = lerp(1, .02f, k / .7f);
                 op = 1;
             } else {
-                float q = (k - .45f) / .55f;
-                sx = lerp(1, .4f, q);
-                sy = .015f;
-                op = 1 - q;
+                sy = lerp(.02f, 0, (k - .7f) / .3f);
+                op = 1 - (k - .7f) / .3f;
             }
         } else {
             float k = Math.min(1, (now - holoIn) / 750f);
             float e = 1 - (1 - k) * (1 - k);
-            if (e < .25f) {
-                sx = lerp(.55f, 1, e / .25f);
-                sy = .015f;
-                op = e / .25f;
+            if (e < .12f) {
+                sy = lerp(0, .02f, e / .12f);
+                op = e / .12f;
             } else if (e < .62f) {
-                sx = 1;
-                sy = lerp(.015f, 1.06f, (e - .25f) / .37f);
+                sy = lerp(.02f, 1.05f, (e - .12f) / .5f);
                 op = 1;
-            } else if (e < .78f) {
-                sx = 1;
-                sy = lerp(1.06f, .97f, (e - .62f) / .16f);
+            } else if (e < .8f) {
+                sy = lerp(1.05f, .97f, (e - .62f) / .18f);
                 op = 1;
             } else {
-                sx = 1;
-                sy = lerp(.97f, 1, (e - .78f) / .22f);
+                sy = lerp(.97f, 1, (e - .8f) / .2f);
                 op = 1;
             }
         }
@@ -425,8 +418,8 @@ final class ImperialPanel extends View {
         Canvas w = new Canvas(holoWork);
         holoWork.eraseColor(0);
         Paint tp = new Paint(Paint.FILTER_BITMAP_FLAG);
-        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFFB4E6FF, PorterDuff.Mode.SRC_IN));
-        w.drawBitmap(holoText, 0, 0, tp);
+        tp.setColorFilter(new android.graphics.PorterDuffColorFilter(0xFF78B4FF, PorterDuff.Mode.SRC_IN));
+        w.drawBitmap(holoTextSoft, 0, 0, tp);
         Paint mp = new Paint();
         mp.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         w.drawBitmap(holoMaskB, 0, 0, mp);
@@ -435,7 +428,7 @@ final class ImperialPanel extends View {
         c.scale(sx, sy, cx, cy);
         // dark haze so it reads over the colour scope
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new RadialGradient(cx, cy, 360, new int[]{0xCC000610, 0x8C000610, 0x00000610}, new float[]{0, .45f / .72f, 1}, Shader.TileMode.CLAMP));
+        p.setShader(new RadialGradient(cx, cy, 360, new int[]{0x8C00040E, 0x4D00040E, 0x0000040E}, new float[]{0, .5f / .75f, 1}, Shader.TileMode.CLAMP));
         p.setAlpha(Math.round(255 * op));
         c.save();
         c.scale(1, .55f, cx, cy);
@@ -446,32 +439,33 @@ final class ImperialPanel extends View {
         add.setAlpha(Math.round(255 * op * fl));
         r.set(L, T, L + 500, T + 250);
         c.drawBitmap(holoGlow, null, r, add);
-        add.setAlpha(Math.round(255 * .6f * op * fl));
+        c.drawBitmap(holoGlow, null, r, add);
+        add.setAlpha(Math.round(255 * .8f * op * fl));
         c.drawBitmap(holoSoft, null, r, add);
-        add.setAlpha(Math.round(255 * op * fl));
-        if (rnd.nextFloat() < .25f) {
-            int gy = rnd.nextInt(250), gh = 6 + rnd.nextInt(15);
-            float gs = (rnd.nextFloat() - .5f) * 14;
-            gh = Math.min(gh, 250 - gy);
-            src.set(0, 0, 500, gy);
-            r.set(L, T, L + 500, T + gy);
+        c.drawBitmap(holoSoft, null, r, add);
+        // big slow waves now and then + micro jitter on single lines
+        if (now > holoWaveNext) {
+            holoWave = 10 + rnd.nextFloat() * 12;
+            holoWaveT = now;
+            holoWaveNext = now + 1800 + rnd.nextInt(3200);
+        }
+        float amp = (1.6f + holoWave * Math.max(0, 1 - (now - holoWaveT) / 700f)) / 2f, ph = now / 140f;
+        add.setAlpha(Math.round(255 * .95f * op * fl));
+        for (int y = 0; y < 250; y += 2) {
+            float o = amp * (float) Math.sin(y * 2 / 38f + ph) * 2;
+            if (rnd.nextFloat() < .06f) o += (rnd.nextFloat() - .5f) * 5;
+            src.set(0, y, 500, y + 2);
+            r.set(L + o, T + y, L + o + 500, T + y + 2);
             c.drawBitmap(holoWork, src, r, add);
-            src.set(0, gy, 500, gy + gh);
-            r.set(L + gs, T + gy, L + gs + 500, T + gy + gh);
-            c.drawBitmap(holoWork, src, r, add);
-            src.set(0, gy + gh, 500, 250);
-            r.set(L, T + gy + gh, L + 500, T + 250);
-            c.drawBitmap(holoWork, src, r, add);
-        } else {
-            r.set(L, T, L + 500, T + 250);
-            c.drawBitmap(holoWork, null, r, add);
         }
         add.setAlpha(255);
         c.restore();
     }
 
     // ---- hologram bitmaps (500x250, the card's size on the stage)
-    private Bitmap holoText, holoGlow, holoSoft, holoMaskB, holoWork;
+    private Bitmap holoText, holoTextSoft, holoGlow, holoSoft, holoMaskB, holoWork;
+    private float holoWave;
+    private long holoWaveT, holoWaveNext;
     private long holoMaskT;
 
     private void holoBuild() {
@@ -489,8 +483,9 @@ final class ImperialPanel extends View {
         tp.setTextSize(23);
         tp.setLetterSpacing(6f / 23f);
         g.drawText("\u00A9 2026 BOBAS", 250, 181, tp);
-        holoGlow = blurTint(16, 0xFF2B86FF);
-        holoSoft = blurTint(4, 0xFFB4E6FF);
+        holoGlow = blurTint(26, 0xFF1450FF);
+        holoSoft = blurTint(9, 0xFF3D8BFF);
+        holoTextSoft = blurTint(1.6f, 0xFFFFFFFF);
         holoMaskB = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
         holoWork = Bitmap.createBitmap(500, 250, Bitmap.Config.ARGB_8888);
     }
