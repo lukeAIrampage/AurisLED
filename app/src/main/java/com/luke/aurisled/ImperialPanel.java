@@ -88,6 +88,12 @@ final class ImperialPanel extends View {
     private final Bitmap[] lay = new Bitmap[LAY.length];
     private final Paint add = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final float[] fireA = {1, 0};
+    private final float[] ledA = {1, 1};   // switch LEDs: warm up gently when flipped up
+    // status window: Aurebesh that now and then scrambles; while connected it swaps "connection" <-> "established"
+    private String[] stWords = {"searching"};
+    private int stWi;
+    private String stShown = "searching", stFrom = "", stTo = "searching";
+    private long stT0, stDur, stNext = SystemClock.uptimeMillis() + 3000;
     private final BitmapShader noiseShader;
 
     private float s = 1f, ox, oy;
@@ -194,7 +200,50 @@ final class ImperialPanel extends View {
     void setStatus(boolean ok, String text) {
         statusOk = ok;
         statusText = text;
+        String[] w = ok ? new String[]{"connection", "established"} : new String[]{text};
+        if (!java.util.Arrays.equals(w, stWords)) {
+            stWords = w;
+            stWi = 0;
+            stGo(w[0], 520);
+            stNext = SystemClock.uptimeMillis() + 3000;
+        }
         invalidate();
+    }
+
+    private void stGo(String to, long dur) {
+        stFrom = stShown;
+        stTo = to;
+        stT0 = SystemClock.uptimeMillis();
+        stDur = dur;
+    }
+
+    private void stTick(long now) {
+        if (stDur > 0) {
+            float k = Math.min(1, (now - stT0) / (float) stDur);
+            int n = Math.max(stFrom.length(), stTo.length()), fix = (int) (k * n * 1.15f);
+            StringBuilder o = new StringBuilder();
+            for (int i = 0; i < n; i++) {
+                char c = i < stTo.length() ? stTo.charAt(i) : 0;
+                if (i < fix) {
+                    if (c != 0) o.append(c);
+                } else if (c == ' ' || (c == 0 && k > .6f)) {
+                    if (c != 0) o.append(c);
+                } else o.append((char) ('a' + rnd.nextInt(26)));
+            }
+            stShown = o.toString();
+            if (k >= 1) {
+                stShown = stTo;
+                stDur = 0;
+            }
+            return;
+        }
+        if (now > stNext) {
+            if (stWords.length > 1 && rnd.nextFloat() < .65f) {
+                stWi = (stWi + 1) % stWords.length;
+                stGo(stWords[stWi], 520);
+            } else stGo(stWords[stWi], 300);   // just a scramble, same word back
+            stNext = now + 2600 + rnd.nextInt(4400);
+        }
     }
 
     /** Switches follow the app's selection (unless both are down: then nothing is selected here). */
@@ -297,8 +346,13 @@ final class ImperialPanel extends View {
             c.restore();
         }
         // lights: each one adds its own glow and reflections, and takes them away again when it goes off
-        if (swUp[0]) light(c, L_DESKA, 1);
-        if (swUp[1]) light(c, L_NOGI, 1);
+        for (int i = 0; i < 2; i++) {
+            if (!swUp[i]) ledA[i] = 0;                       // flipped down: off at once
+            else ledA[i] += (1 - ledA[i]) * 0.11f;           // flipped up: warms up over ~0.5 s
+            if (ledA[i] > .995f) ledA[i] = 1;
+        }
+        light(c, L_DESKA, ledA[0] * ledA[0]);
+        light(c, L_NOGI, ledA[1] * ledA[1]);
         for (int i = 0; i < 3; i++) light(c, L_BTN + i, actA[i]);
         light(c, L_FIRE, fireA[0]);
         light(c, L_FIRE_PR, fireA[1]);
@@ -326,18 +380,18 @@ final class ImperialPanel extends View {
 
     private void drawStatus(Canvas c) {
         txt.setTypeface(aur);
-        txt.setTextSize(20);
+        txt.setTextSize(17);
         txt.setTextAlign(Paint.Align.LEFT);
-        txt.setLetterSpacing(1f / 20f);
+        txt.setLetterSpacing(.85f / 17f);
         Paint.FontMetrics fm = txt.getFontMetrics();
         float y = 62 - (fm.ascent + fm.descent) / 2;   // centred in the panel's display window
         c.save();
         c.clipRect(312, 46, 490, 79);
         txt.setColor(0xFFFF3B30);
         txt.setShadowLayer(14, 0, 0, 0x80FF281E);
-        c.drawText(statusText, 318, y, txt);
+        c.drawText(stShown, 318, y, txt);
         txt.setShadowLayer(6, 0, 0, 0xCCFF3B30);
-        c.drawText(statusText, 318, y, txt);
+        c.drawText(stShown, 318, y, txt);
         txt.clearShadowLayer();
         txt.setLetterSpacing(0);
         c.restore();
@@ -346,6 +400,7 @@ final class ImperialPanel extends View {
     private void tickFx(long now) {
         if (now - fxT < 50) return;
         fxT = now;
+        stTick(now);
         fl = .948f + rnd.nextFloat() * .052f;
         carFl = rnd.nextFloat() * .028f;
         carGrA = (.04f + rnd.nextFloat() * .03f) * .52f;
