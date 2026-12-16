@@ -9,6 +9,8 @@ final class Zone {
     int brightness = 100;
 
     static final int FEET = 0x10, DASH = 0x40;
+    /** The doors' own channel (found with the channel test; to be confirmed in the car). */
+    static final int DOORS = 0x20;
 
     static Zone byCode(java.util.List<Zone> zones, int code) {
         for (Zone z : zones) if (z.code == code) return z;

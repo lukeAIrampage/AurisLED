@@ -48,6 +48,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private Settings.Gear gear;
     private Intro intro;
     private AurisPanel auris;     // AURIS skin: Bobas' own dashboard over everything
+    private ImperialPanel imp;    // IMPERIAL TIE skin: the cockpit panel over everything
     private Skin.Glass glass;     // CARBON: glass over the round car screen
     private boolean idle;         // intro over: skins put their finishing touches on
     private static boolean introPlayed = false; // once per app start (cold start)
@@ -352,6 +353,54 @@ public class MainActivity extends Activity implements BleLed.Listener {
         auris.setVisibility(backdrop.mode() == Backdrop.AURIS ? View.VISIBLE : View.GONE);
         root.addView(auris, new FrameLayout.LayoutParams(MATCH, MATCH));
 
+        imp = new ImperialPanel(this, new ImperialPanel.Host() {
+            @Override
+            public int selected() {
+                return selected;
+            }
+
+            @Override
+            public int zoneColor() {
+                return currentZone().color;
+            }
+
+            @Override
+            public int zoneBrightness() {
+                return currentZone().brightness;
+            }
+
+            @Override
+            public void onSelect(int index) {
+                select(index);
+            }
+
+            @Override
+            public void onColor(int rgb, boolean done) {
+                applyColor(rgb, done);
+                wheel.setColor(rgb);
+            }
+
+            @Override
+            public void onBrightness(int percent, boolean done) {
+                applyBrightness(percent, done);
+            }
+
+            @Override
+            public void onGear() {
+                openSettings();
+            }
+
+            @Override
+            public void onDoors(boolean green) {
+                // FIRE: the doors (their own channel) flash pure green, then go back to the dash colour
+                if (green) ble.send("doors", Led.color(0x00FF00, Zone.DOORS));
+                else ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
+            }
+        });
+        imp.setAlpha(0f);
+        imp.setVisibility(backdrop.mode() == Backdrop.IMPERIAL ? View.VISIBLE : View.GONE);
+        root.addView(imp, new FrameLayout.LayoutParams(MATCH, MATCH));
+
         setContentView(root);
         onStatus(BleLed.OFF, "Uruchamiam…");
     }
@@ -382,12 +431,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
             public void onTestRestore() {
                 engine.resendAll();
                 // a tested door channel (0x20) gets the dash colour back too (the doors follow the dash)
-                Zone dash = Zone.byCode(zones, Zone.DASH);
-                int c = dash.color, k = dash.brightness;
-                int rgb = (((c >> 16 & 255) * k / 100) << 16) | (((c >> 8 & 255) * k / 100) << 8) | ((c & 255) * k / 100);
-                ble.send("test", Led.color(rgb, 0x20));
+                ble.send("test", Led.color(dashRgb(), Zone.DOORS));
             }
         });
+    }
+
+    /** The dash colour as sent to the LEDs (scaled by its brightness): the doors follow the dash. */
+    private int dashRgb() {
+        Zone dash = Zone.byCode(zones, Zone.DASH);
+        int c = dash.color, k = dash.brightness;
+        return (((c >> 16 & 255) * k / 100) << 16) | (((c >> 8 & 255) * k / 100) << 8) | ((c & 255) * k / 100);
     }
 
     // ------------------------------------------------------------------ skins
@@ -444,6 +497,15 @@ public class MainActivity extends Activity implements BleLed.Listener {
         } else if (auris.getVisibility() == View.VISIBLE) {
             auris.animate().alpha(0f).setStartDelay(0).setDuration(animate ? Anim.ms(500) : 0).setInterpolator(SETTLE)
                     .withEndAction(() -> auris.setVisibility(View.GONE)).start();
+        }
+        // IMPERIAL TIE: the cockpit panel fades in over everything
+        if (m == Backdrop.IMPERIAL) {
+            imp.setVisibility(View.VISIBLE);
+            imp.sync();
+            if (idle) imp.animate().alpha(1f).setStartDelay(0).setDuration(ms).setInterpolator(SETTLE).start();
+        } else if (imp.getVisibility() == View.VISIBLE) {
+            imp.animate().alpha(0f).setStartDelay(0).setDuration(animate ? Anim.ms(500) : 0).setInterpolator(SETTLE)
+                    .withEndAction(() -> imp.setVisibility(View.GONE)).start();
         }
     }
 
@@ -578,6 +640,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
         if (auris != null) auris.sync(true);
+        if (imp != null) imp.sync();
     }
 
     private Zone currentZone() {
@@ -607,6 +670,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
         if (auris != null) auris.sync(true);
+        if (imp != null) imp.sync();
     }
 
     private void applyColor(int rgb, boolean done) {
@@ -667,6 +731,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         cards.invalidate();
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
         if (auris != null) auris.sync(true);
+        if (imp != null) imp.sync();
     }
 
     private void loadFavorites() {
@@ -732,6 +797,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 status.setText(text);
                 if (auris != null) auris.setStatus(state == BleLed.READY,
                         state == BleLed.READY ? "connected" : state == BleLed.CONNECTING ? "connecting…" : "searching…");
+                if (imp != null) imp.setStatus(state == BleLed.READY,
+                        state == BleLed.READY ? "connected" : state == BleLed.CONNECTING ? "connecting" : "searching");
             }
         });
     }
@@ -766,7 +833,12 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 auris.setAlpha(0f);
                 auris.animate().alpha(1f).setStartDelay(0).setDuration(900).setInterpolator(SETTLE).start();
             }
+            if (imp != null && backdrop.mode() == Backdrop.IMPERIAL) {
+                imp.setAlpha(0f);
+                imp.animate().alpha(1f).setStartDelay(0).setDuration(900).setInterpolator(SETTLE).start();
+            }
         }
+        if (imp != null && imp.getVisibility() == View.VISIBLE) imp.audio(true);
         firstStart = false;
     }
 
@@ -776,6 +848,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             intro.finish();
             intro = null;
         }
+        if (imp != null) imp.audio(false);
         // Let go of the lights so the phone app can still connect when we're not on screen.
         engine.stop();
         ble.stop();
