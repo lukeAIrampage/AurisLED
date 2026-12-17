@@ -141,7 +141,7 @@ final class EggView extends View {
         try {
             int id = getResources().getIdentifier("egg_audio", "raw", getContext().getPackageName());
             if (id != 0) {
-                au = MediaPlayer.create(getContext(), id);
+                au = Sfx.player(getContext(), id);
                 if (au != null) au.start();
             }
         } catch (Exception ignored) {

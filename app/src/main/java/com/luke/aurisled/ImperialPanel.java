@@ -1025,7 +1025,8 @@ final class ImperialPanel extends View {
         int id = getResources().getIdentifier(SND[i], "raw", getContext().getPackageName());
         if (id != 0) {
             try {
-                MediaPlayer mp0 = MediaPlayer.create(getContext(), id);
+                MediaPlayer mp0 = Sfx.player(getContext(), id);
+                if (mp0 == null) throw new IllegalStateException();
                 actMp[i] = mp0;
                 mp0.setOnCompletionListener(mp -> {
                     if (actMp[i] == mp) stopAct(i);
@@ -1126,6 +1127,7 @@ final class ImperialPanel extends View {
         none = true;
         noneA = 1;
         liveT = now + LIVE_DELAY;
+        mixer.start();   // open the audio path now, in the dark: the car's amplifier needs a moment, or the start of the launch sound gets cut off
         h.removeCallbacks(onlineSound);
         h.postDelayed(onlineSound, LIVE_DELAY);
         invalidate();
