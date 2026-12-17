@@ -256,8 +256,9 @@ final class AurisPanel extends View {
             float e = ease(t);
             for (int k = 0; k < 3; k++) {
                 btnA[b][k] = btnFrom[b][k] + ((k == btnSt[b] ? 1f : 0f) - btnFrom[b][k]) * e;
-                if (btnA[b][k] <= 0.002f) continue;
-                img.setAlpha(Math.round(255 * btnA[b][k]));
+                float a = k == 0 ? 1f : btnA[b][k];   // OFF always underneath at full strength; PRESSED / ON fade on top of it
+                if (a <= 0.002f) continue;
+                img.setAlpha(Math.round(255 * a));
                 Bitmap bm = btn[b][k];
                 r.set(BTN_X[b], 576, BTN_X[b] + bm.getWidth(), 576 + bm.getHeight());
                 c.drawBitmap(bm, null, r, img);
