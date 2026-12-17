@@ -23,9 +23,11 @@ final class LightEngine {
     private static final long TICK_MS = 30;
     private static final float COLOR_TIME = 0.14f;   // seconds, smoothing of color
     private static final float BRIGHT_TIME = 0.18f;  // seconds, smoothing of brightness
+    private static final float POWER_UP = 0.22f, POWER_DOWN = 0.05f;   // switch up: the zone comes up gently; down: out almost at once
 
     private static final class State {
         float h, s, v, b;          // current output
+        float p = 1, tp = 1, vp;   // power (IMPERIAL TIE flip switches): 0 = off, 1 = on
         float th, ts, tv, tb;      // target
         float vh, vs, vv, vb;      // spring velocities
         int lastSent = -1;
@@ -72,6 +74,19 @@ final class LightEngine {
         start();
     }
 
+    /** IMPERIAL TIE flip switch: power a zone on (fades up) or off (drops out). */
+    void setPower(int code, boolean on) {
+        State st = states.get(code);
+        if (st == null) return;
+        st.tp = on ? 1f : 0f;
+        start();
+    }
+
+    boolean powered(int code) {
+        State st = states.get(code);
+        return st == null || st.tp > 0.5f;
+    }
+
     /** Make sure anything not yet delivered gets sent (e.g. after reconnecting). */
     void start() {
         if (running) return;
@@ -104,15 +119,17 @@ final class LightEngine {
                 r = damp(st.s, st.ts, st.vs, COLOR_TIME, dt); st.s = r[0]; st.vs = r[1];
                 r = damp(st.v, st.tv, st.vv, COLOR_TIME, dt); st.v = r[0]; st.vv = r[1];
                 r = damp(st.b, st.tb, st.vb, BRIGHT_TIME, dt); st.b = r[0]; st.vb = r[1];
+                r = damp(st.p, st.tp, st.vp, st.tp > st.p ? POWER_UP : POWER_DOWN, dt); st.p = r[0]; st.vp = r[1];
 
                 boolean settled = Math.abs(st.h - st.th) < 0.3f && Math.abs(st.s - st.ts) < 0.003f
-                        && Math.abs(st.v - st.tv) < 0.003f && Math.abs(st.b - st.tb) < 0.2f;
+                        && Math.abs(st.v - st.tv) < 0.003f && Math.abs(st.b - st.tb) < 0.2f && Math.abs(st.p - st.tp) < 0.004f;
                 if (settled) {
                     st.h = st.th = ((st.th % 360f) + 360f) % 360f;
                     st.s = st.ts;
                     st.v = st.tv;
                     st.b = st.tb;
-                    st.vh = st.vs = st.vv = st.vb = 0;
+                    st.p = st.tp;
+                    st.vh = st.vs = st.vv = st.vb = st.vp = 0;
                 }
 
                 int rgb = output(st);
@@ -134,7 +151,7 @@ final class LightEngine {
         float h = ((st.h % 360f) + 360f) % 360f;
         float s = clamp(st.s), v = clamp(st.v);
         int c = Color.HSVToColor(new float[]{h, s, v});
-        float k = clamp(st.b / 100f);
+        float k = clamp(st.b / 100f) * clamp(st.p);
         int r = Math.round(((c >> 16) & 0xFF) * k);
         int g = Math.round(((c >> 8) & 0xFF) * k);
         int b = Math.round((c & 0xFF) * k);

@@ -399,6 +399,14 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 if (green) ble.send("doors", Led.color(0x00FF00, Zone.DOORS));
                 else ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
             }
+
+            @Override
+            public void onPower(int index, boolean on) {
+                // flip switches: the zone really goes dark / comes back (the doors go with the dash)
+                Zone z = zones.get(index);
+                engine.setPower(z.code, on);
+                if (z.code == Zone.DASH) ble.send("doors", Led.color(on ? dashRgb() : 0, Zone.DOORS));
+            }
         });
         imp.setAlpha(0f);
         imp.setVisibility(backdrop.mode() == Backdrop.IMPERIAL ? View.VISIBLE : View.GONE);
@@ -454,7 +462,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     /** The dash colour as sent to the LEDs (scaled by its brightness): the doors follow the dash. */
     private int dashRgb() {
         Zone dash = Zone.byCode(zones, Zone.DASH);
-        int c = dash.color, k = dash.brightness;
+        int c = dash.color, k = engine.powered(Zone.DASH) ? dash.brightness : 0;
         return (((c >> 16 & 255) * k / 100) << 16) | (((c >> 8 & 255) * k / 100) << 8) | ((c & 255) * k / 100);
     }
 
@@ -479,6 +487,14 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
     private void applySkin(boolean animate) {
         int m = backdrop.mode();
+        // only IMPERIAL TIE has power switches: other skins always have every zone on
+        for (int i = 0; i < zones.size(); i++) {
+            boolean on = m != Backdrop.IMPERIAL || imp == null || imp.switchUp(i);
+            if (engine.powered(zones.get(i).code) != on) {
+                engine.setPower(zones.get(i).code, on);
+                if (zones.get(i).code == Zone.DASH) ble.send("doors", Led.color(on ? dashRgb() : 0, Zone.DOORS));
+            }
+        }
         boolean was = Skin.carbon;
         Skin.carbon = Backdrop.carbonLook(m);
         if (was != Skin.carbon) {

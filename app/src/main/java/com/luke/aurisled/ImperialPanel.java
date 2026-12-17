@@ -34,7 +34,8 @@ import java.util.Random;
  *  - car scope (animated pale-blue readouts, thin lines, progress bar, grain, scan band)
  *  - colour scope (CRT picture; the colour is read from the clean picture, at full brightness; double tap = white)
  *  - brightness CRT: 20 blocks, 5 % each, one block at a time
- *  - DESKA / NOGI toggle switches: flipped by a short vertical swipe; both up = ALL, both down = nothing selected
+ *  - DESKA / NOGI toggle switches: flipped by a short vertical swipe; they power their zone on / off,
+ *    and the wheel works on the zones that are on (both up = ALL, both down = nothing)
  *  - FIRE: hold = 6 shots a second, doors flash pure green with each shot, trail on release (see {@link ShotMixer})
  *  - three sound buttons: glow while their sound plays (stand-in 4 s until the sounds arrive)
  *  - status lamp (blinks while connected), white settings diode (blinks, opens settings)
@@ -50,6 +51,7 @@ final class ImperialPanel extends View {
         void onBrightness(int percent, boolean done);
         void onGear();
         void onDoors(boolean green);
+        void onPower(int index, boolean on);   // flip switch: zone 0 = DESKA (with the doors), 1 = NOGI
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
@@ -1095,10 +1097,15 @@ final class ImperialPanel extends View {
         return true;
     }
 
+    boolean switchUp(int i) {
+        return swUp[i];
+    }
+
     private void flip(int i, boolean up) {
         tDone = true;
         swUp[i] = up;
         mixer.play(ShotMixer.FLIP + (flipRot++ % 3));
+        host.onPower(i, up);
         none = !swUp[0] && !swUp[1];
         if (!none) {
             int want = swUp[0] && swUp[1] ? -1 : swUp[0] ? 0 : 1;

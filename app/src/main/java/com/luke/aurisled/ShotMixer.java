@@ -244,6 +244,11 @@ final class ShotMixer {
                 }
                 if (releaseReq) {
                     releaseReq = false;
+                    while (n < 2) {   // a tap is always a double shot (two shots, two door flashes)
+                        addShot(n % 2 == 0 ? SHOT_A : SHOT_B, t0 + (long) n * PER);
+                        lastAt = t0 + (long) n * PER;
+                        n++;
+                    }
                     // no extra shot on release: the last shot just rings on (trail starts where that shot ends)
                     if (lastAt >= 0 && trail != null) voices.add(new Voice(trail, lastAt + RATE / 5));
                 }
