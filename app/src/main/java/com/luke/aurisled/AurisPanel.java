@@ -103,7 +103,7 @@ final class AurisPanel extends View {
         arrow = bmp("arrow_up");
         for (int b = 0; b < 3; b++) for (int k = 0; k < 3; k++) btn[b][k] = bmp("btn_" + BTN_N[b] + "_" + ST[k]);
         // gear: the settings gear's outline, 34 px across, in a 65 px box
-        float cx = 1163.5f + 32.5f, cy = 587.5f + 32.5f, k = 65f / 40f;
+        float cx = 1146 + 39f, cy = 587.5f + 32.5f, k = 65f / 40f;   // centred under the brightness bar (1146 + 78/2)
         float ro = 10.5f * k, ri = 7.8f * k;
         for (int i = 0; i < 32; i++) {
             double a = Math.PI * 2 * i / 32 - Math.PI / 2 - Math.PI * 2 / 64;
@@ -563,7 +563,7 @@ final class AurisPanel extends View {
                     touchIdx = y < 289 ? 5 : -5;
                     return true;
                 }
-                if (x >= 1160 && x <= 1232 && y >= 584 && y <= 656) {
+                if (x >= 1149 && x <= 1221 && y >= 584 && y <= 656) {
                     touch = T_GEAR;
                     gearDown = true;
                     invalidate();
