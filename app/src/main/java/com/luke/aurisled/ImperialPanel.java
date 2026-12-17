@@ -122,7 +122,6 @@ final class ImperialPanel extends View {
     private float holoA, vidA, empVol0;
     private boolean rbOn;                                   // red button: was in the slow transmission blink
     private long rbEnd = -100000;                           // when that blink finished (call-waiting blink counts from here)
-    private long bootT0 = -100000;                          // panel power-up flicker
     private final Paint vidP = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint fx = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -361,6 +360,10 @@ final class ImperialPanel extends View {
 
         for (int i = 0; i < 2; i++) {
             float tg = (i == 0) != firePressed ? 1 : 0;
+            if (i == 0 && liveT >= 0) {   // launch: the fire button heats up slowly
+                float k = Math.max(0, Math.min(1, (now - liveT - 500) / 2200f));
+                tg *= k * k * (3 - 2 * k);
+            }
             fireA[i] += (tg - fireA[i]) * 0.5f;
         }
 
@@ -374,6 +377,7 @@ final class ImperialPanel extends View {
         for (int i = 0; i < 2; i++) if (!swUp[i]) patch(c, P_SW + i);
         for (int i = 0; i < 3; i++) if (btnPr[i]) patch(c, P_BTN + i);
         int n = Math.max(1, (int) Math.ceil(host.zoneBrightness() / 5f));
+        if (liveT >= 0) n = Math.min(n, Math.max(0, Math.min(20, (int) ((now - liveT - 650) / 22))));   // launch: the bars fill up from the bottom
         if (n < 20) {
             c.save();
             c.clipRect(0, 0, 1280, G_TOP - 5.4f + (20 - n) * G_PITCH);
@@ -389,28 +393,28 @@ final class ImperialPanel extends View {
         light(c, L_DESKA, ledA[0] * ledA[0]);
         light(c, L_NOGI, ledA[1] * ledA[1]);
         for (int i = 0; i < 2; i++) light(c, L_BTN + i, actA[i]);
-        light(c, L_BTN + 2, redButton(now));
+        boolean diodes = liveT < 0 || now - liveT > 1150;   // launch: the diodes start blinking last
+        light(c, L_BTN + 2, diodes ? redButton(now) : 0);
         light(c, L_FIRE, fireA[0]);
         light(c, L_FIRE_PR, fireA[1]);
-        light(c, L_STATUS, !statusOk || (t % 1400) < 770 ? 1 : 0);
-        light(c, L_SETTINGS, (t % 2400) < 1200 ? 1 : 0);
+        if (diodes) {
+            light(c, L_STATUS, !statusOk || (t % 1400) < 770 ? 1 : 0);
+            light(c, L_SETTINGS, (t % 2400) < 1200 ? 1 : 0);
+        }
         light(c, L_BLASTER, mixer.flash());   // green blaster light with every shot
-        drawStatus(c);
+        if (onK(now, 900) > 0) drawStatus(c);
 
         drawCarScope(c, t, now);
         drawColScope(c, t);
+        if (liveT >= 0) {   // launch: the scopes are dead, then switch on one after the other
+            scopeDead(c, CAR_X + 226.5f, SC_Y + 227, 1 - onK(now, 0), .55f);
+            scopeDead(c, COL_X + GCX, SC_Y + GCY, 1 - onK(now, 300), 1);
+            if (now - liveT > 3000) liveT = -1;   // launch over
+        }
         drawEmperor(c, now);
         drawStrip(c);
         drawHolo(c, now);
         c.restore();
-        if (now - bootT0 < 1300) {   // power-up: the panel comes out of the dark in uneven, stepped flickers
-            long e = now - bootT0;
-            long[] at = {0, 260, 330, 520, 580, 700, 760, 900, 1000, 1140};
-            float[] v = {1, .82f, 1, .6f, .9f, .45f, .7f, .28f, .4f, .12f};
-            float a = 0;
-            for (int i = 0; i < at.length; i++) if (e >= at[i]) a = v[i];
-            c.drawColor(Math.round(a * 255) << 24);
-        }
     }
 
     private static float lerp(float a, float b, float k) {
@@ -1085,9 +1089,68 @@ final class ImperialPanel extends View {
     // ------------------------------------------------------------------ the Emperor's transmission
 
     /** Power-up flicker (the app opens straight into IMPERIAL TIE: no Auris film here). */
-    void boot() {
-        bootT0 = SystemClock.uptimeMillis();
+    /** IMPERIAL TIE appears: a dead panel (switches down, car LEDs off, scopes dark, lamps out); about a second
+     *  after it shows up it comes online on its own. The switches stay down: the pilot flicks them. */
+    void launch() {
+        long now = SystemClock.uptimeMillis();
+        stopAllButtons();
+        holoIn = holoOut = 0;
+        for (int i = 0; i < 2; i++) {
+            swUp[i] = false;
+            ledA[i] = 0;
+            host.onPower(i, false);
+        }
+        none = true;
+        noneA = 1;
+        liveT = now + LIVE_DELAY;
+        h.removeCallbacks(onlineSound);
+        h.postDelayed(onlineSound, LIVE_DELAY);
         invalidate();
+    }
+
+    private static final long LIVE_DELAY = 1600;   // black fades away (~0.7 s), then about a second of a dead panel
+    private long liveT = -1;                       // when the panel goes online (-1: it is online)
+
+    /** 0..1 how far the launch has got for a part that switches on at 'at' ms (stepped, CRT-like power-on). */
+    private float onK(long now, long at) {
+        if (liveT < 0) return 1;
+        long d = now - liveT - at;
+        if (d < 0) return 0;
+        long[] st = {0, 50, 110, 160, 230};
+        float[] v = {.5f, .1f, .8f, .35f, 1};
+        float a = 0;
+        for (int i = 0; i < st.length; i++) if (d >= st[i]) a = v[i];
+        return a;
+    }
+
+    private boolean live(long now) {
+        return liveT < 0 || now - liveT > 900;
+    }
+
+    private final Runnable onlineSound = () -> {
+        int id = getResources().getIdentifier("imp_online", "raw", getContext().getPackageName());   // the power-up sound (to come)
+        if (id == 0) return;
+        try {
+            MediaPlayer mp = MediaPlayer.create(getContext(), id);
+            if (mp != null) {
+                mp.setOnCompletionListener(MediaPlayer::release);
+                mp.start();
+            }
+        } catch (Exception ignored) {
+        }
+    };
+
+    /** A scope with its screen off: black up to the bezel, the glass still catching the light. */
+    private void scopeDead(Canvas c, float cx, float cy, float a, float glassK) {
+        if (a <= 0.003f) return;
+        int ai = Math.round(Math.min(1, a) * 255);
+        fx.setXfermode(null);
+        fx.setShader(new RadialGradient(cx, cy, GR + 8, new int[]{0xFF050607, 0xFF050607, 0x00000000}, new float[]{0, (GR + 5) / (GR + 8), 1}, Shader.TileMode.CLAMP));
+        fx.setAlpha(ai);
+        c.drawCircle(cx, cy, GR + 8, fx);
+        fx.setShader(null);
+        add.setAlpha(Math.round(ai * glassK));
+        if (glassB != null) blit(c, glassB, cx - GR, cy - GR, 2 * GR, 2 * GR, add);
     }
 
     private boolean empStart() {
@@ -1295,6 +1358,11 @@ final class ImperialPanel extends View {
                         tIdx = i;
                         tY0 = y;
                     }
+                if (!live(SystemClock.uptimeMillis()) && tKind != T_SW) {   // launching: only the switches answer
+                    h.removeCallbacks(eggHold);
+                    tKind = T_NONE;
+                    return true;
+                }
                 if (Math.hypot(x - 81, y - 620) <= 62) {
                     tKind = T_FIRE;
                     firePressed = true;

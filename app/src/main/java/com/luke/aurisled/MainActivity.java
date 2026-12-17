@@ -140,8 +140,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 imp.setAlpha(1f);
                 blackout.setVisibility(View.VISIBLE);
                 blackout.setAlpha(1f);
+                imp.launch();   // dead panel, car LEDs off (red, waiting for the switches)
                 root.postDelayed(() -> {
-                    imp.boot();
                     blackout.animate().alpha(0f).setStartDelay(0).setDuration(700).setInterpolator(SETTLE)
                             .withEndAction(() -> blackout.setVisibility(View.GONE)).start();
                 }, 250);
@@ -515,7 +515,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                         prefs.edit().putInt("bg", mode).apply();
                         applySkin(false);
                         imp.setAlpha(1f);
-                        imp.boot();
+                        imp.launch();
                         blackout.animate().alpha(0f).setStartDelay(150).setDuration(600).setInterpolator(SETTLE)
                                 .withEndAction(() -> blackout.setVisibility(View.GONE)).start();
                     }).start();
