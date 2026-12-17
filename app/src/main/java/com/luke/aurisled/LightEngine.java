@@ -23,7 +23,7 @@ final class LightEngine {
     private static final long TICK_MS = 30;
     private static final float COLOR_TIME = 0.14f;   // seconds, smoothing of color
     private static final float BRIGHT_TIME = 0.18f;  // seconds, smoothing of brightness
-    private static final float POWER_UP = 0.073f, POWER_DOWN = 0.05f;   // switch up: the zone comes up gently; down: out almost at once
+    private static final float POWER_UP = 0.06f, POWER_DOWN = 0.05f;   // switch up: a quick, slight fade-in; down: immediate (see setPower)
 
     private static final class State {
         float h, s, v, b;          // current output
@@ -79,6 +79,7 @@ final class LightEngine {
         State st = states.get(code);
         if (st == null) return;
         st.tp = on ? 1f : 0f;
+        if (!on) { st.p = 0f; st.vp = 0f; }   // switch down: dark at once
         start();
     }
 
