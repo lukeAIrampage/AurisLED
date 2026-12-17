@@ -273,6 +273,7 @@ final class Settings {
                 sel[0] = m;
                 paintTiles(c, frames, names, m);
                 l.onBackground(m);
+                dim.performClick();   // picking a skin closes the menu
             });
         }
         paintTiles(c, frames, names, sel[0]);
