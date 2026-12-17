@@ -353,7 +353,7 @@ final class ImperialPanel extends View {
         // lights: each one adds its own glow and reflections, and takes them away again when it goes off
         for (int i = 0; i < 2; i++) {
             if (!swUp[i]) ledA[i] = 0;                       // flipped down: off at once
-            else ledA[i] += (1 - ledA[i]) * 0.33f;           // flipped up: a quick, slight warm-up (~0.18 s)
+            else ledA[i] += (1 - ledA[i]) * 0.11f;           // flipped up: the switch LED warms up over ~0.5 s
             if (ledA[i] > .995f) ledA[i] = 1;
         }
         light(c, L_DESKA, ledA[0] * ledA[0]);

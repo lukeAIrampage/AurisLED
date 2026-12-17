@@ -23,7 +23,7 @@ final class LightEngine {
     private static final long TICK_MS = 30;
     private static final float COLOR_TIME = 0.14f;   // seconds, smoothing of color
     private static final float BRIGHT_TIME = 0.18f;  // seconds, smoothing of brightness
-    private static final float POWER_UP = 0.06f, POWER_DOWN = 0.05f;   // switch up: a quick, slight fade-in; down: immediate (see setPower)
+    private static final float POWER_UP = 0.03f, POWER_DOWN = 0.05f;   // switch up: a very quick, slight fade-in (~0.1 s); down: immediate (see setPower)
 
     private static final class State {
         float h, s, v, b;          // current output
