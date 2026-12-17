@@ -484,7 +484,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private void openSettings() {
         Settings.show(this, root, gear, backdrop.mode(), prefs.getBoolean("uianim", true), new Settings.Listener() {
             @Override
-            public void onBackground(int mode) {
+            public boolean onBackground(int mode) {
                 if (mode == Backdrop.IMPERIAL && backdrop.mode() != Backdrop.IMPERIAL) {
                     // IMPERIAL TIE: every zone goes Imperial red
                     SharedPreferences.Editor ed = prefs.edit();
@@ -499,11 +499,13 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     refreshLive();
                 }
                 if (mode == Backdrop.IMPERIAL && backdrop.mode() != Backdrop.IMPERIAL) {
-                    // into IMPERIAL TIE: fade to black, switch, then up out of black
+                    // into IMPERIAL TIE: the menu and the UI fade to black together, switch, then up out of black
                     blackout.animate().cancel();
                     blackout.setAlpha(0f);
                     blackout.setVisibility(View.VISIBLE);
+                    blackout.bringToFront();   // over the settings menu too
                     blackout.animate().alpha(1f).setStartDelay(0).setDuration(350).setInterpolator(SETTLE).withEndAction(() -> {
+                        Settings.closeNow(root);
                         backdrop.setMode(mode, false);
                         prefs.edit().putInt("bg", mode).apply();
                         applySkin(false);
@@ -512,11 +514,12 @@ public class MainActivity extends Activity implements BleLed.Listener {
                         blackout.animate().alpha(0f).setStartDelay(150).setDuration(600).setInterpolator(SETTLE)
                                 .withEndAction(() -> blackout.setVisibility(View.GONE)).start();
                     }).start();
-                    return;
+                    return true;
                 }
                 backdrop.setMode(mode, true);
                 prefs.edit().putInt("bg", mode).apply();
                 applySkin(true);
+                return false;
             }
 
             @Override

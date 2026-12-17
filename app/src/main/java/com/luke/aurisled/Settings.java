@@ -20,7 +20,8 @@ import android.widget.TextView;
 /** Gear button (top right of the wheel, next to the brightness bar) and its menu: background + UI animation. */
 final class Settings {
     interface Listener {
-        void onBackground(int mode);
+        /** @return true when the caller covers the screen and closes the menu itself (into IMPERIAL TIE: through black) */
+        boolean onBackground(int mode);
 
         void onUiAnimation(boolean on);
 
@@ -206,6 +207,18 @@ final class Settings {
         return t;
     }
 
+    private static View open;
+    private static Runnable closer;
+
+    /** Take the menu away at once (the screen is already black over it). */
+    static void closeNow(FrameLayout root) {
+        if (open == null) return;
+        if (closer != null) closer.run();
+        root.removeView(open);
+        open = null;
+        closer = null;
+    }
+
     /** Dimmed screen with the menu card in the middle. Tap outside to close. */
     static void show(final Context c, final FrameLayout root, View gear, int bgMode, boolean uiAnim, final Listener l) {
         final FrameLayout dim = new FrameLayout(c);
@@ -272,8 +285,7 @@ final class Settings {
             col.setOnClickListener(v -> {
                 sel[0] = m;
                 paintTiles(c, frames, names, m);
-                l.onBackground(m);
-                dim.performClick();   // picking a skin closes the menu
+                if (!l.onBackground(m)) dim.performClick();   // picking a skin closes the menu
             });
         }
         paintTiles(c, frames, names, sel[0]);
@@ -355,7 +367,12 @@ final class Settings {
         card.setScaleY(0.96f);
         card.animate().scaleX(1f).scaleY(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
         dim.animate().alpha(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
+        open = dim;
+        closer = () -> {
+            if (tested[0]) l.onTestRestore();
+        };
         dim.setOnClickListener(v -> {
+            open = null;
             if (tested[0]) l.onTestRestore(); // closing the menu puts your colours back
             dim.animate().alpha(0f).setDuration(Anim.ms(220)).setInterpolator(SOFT)
                     .withEndAction(() -> root.removeView(dim)).start();
