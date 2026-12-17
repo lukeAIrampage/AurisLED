@@ -23,7 +23,7 @@ final class Backdrop extends View {
     static final int[] MENU = {REGULAR, IMPERIAL, AURIS};
     // AURIS draws its own panel on top; under it (during the intro) the cabin stays plain dark
     private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, 0, 0};
-    private static final int[] TILE = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, R.drawable.auris_thumb, R.drawable.imp_thumb};
+    private static final int[] TILE = {R.drawable.modern_thumb, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, R.drawable.auris_thumb, R.drawable.imp_thumb};
     private static final java.util.HashMap<Integer, Bitmap> CACHE = new java.util.HashMap<>();
 
     /** Carbon look (chrome frames, black panels, round car screen): CARBON and SKÓRA. */

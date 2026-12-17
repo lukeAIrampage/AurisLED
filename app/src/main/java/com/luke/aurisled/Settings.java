@@ -248,6 +248,9 @@ final class Settings {
         final GradientDrawable[] frames = new GradientDrawable[Backdrop.COUNT];
         final TextView[] names = new TextView[Backdrop.COUNT];
         final int[] sel = {bgMode};
+        // 3:2 beauty-shot tiles, as big as the screen allows (up to 240 dp wide)
+        int tw = Math.min(dp(c, 240), (int) ((c.getResources().getDisplayMetrics().widthPixels * 0.92f - dp(c, 40 + 24 + 18)) / 3));
+        int th = tw * 2 / 3;
         for (int i : Backdrop.MENU) {   // in menu order: MODERN, IMPERIAL TIE, AURIS
             final int m = i;
             LinearLayout col = new LinearLayout(c);
@@ -269,9 +272,8 @@ final class Settings {
                     o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(c, 10));
                 }
             });
-            box.addView(prev, new FrameLayout.LayoutParams(dp(c, 128), dp(c, 72)));
-            int bw = dp(c, 128) + 2 * pad, bh = dp(c, 72) + 2 * pad;
-            col.addView(box, new LinearLayout.LayoutParams(bw, bh));   // fixed 16:9 tile, whatever the label's width
+            box.addView(prev, new FrameLayout.LayoutParams(tw, th));
+            col.addView(box, new LinearLayout.LayoutParams(tw + 2 * pad, th + 2 * pad));   // fixed 3:2 tile, whatever the label's width
             names[i] = label(c, Backdrop.NAMES[i], 12, 0xFFFFFFFF);
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nlp.topMargin = dp(c, 6);
