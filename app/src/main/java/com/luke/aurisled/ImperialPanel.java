@@ -818,6 +818,7 @@ final class ImperialPanel extends View {
             else l[2] = tn;
         }
         while (trail.size() > 1 && tn - trail.get(0)[2] > TLIFE) trail.remove(0);
+        int dotLayer = c.saveLayer(0, 0, 452, 452, null);   // the dot lives UNDER the glass reflections
         if (rp != null) {
             c.save();
             c.translate(rp[0], rp[1]);
@@ -829,6 +830,9 @@ final class ImperialPanel extends View {
             if (u > 0) phos(c, trail.get(k)[0], trail.get(k)[1], (float) Math.pow(u, 1.5) * .6f, .7f + .25f * u);
         }
         if (rp != null) phos(c, rp[0], rp[1], 1, 1);
+        if (glassMask == null && glassB != null) glassMask = maskOf(glassB);
+        if (glassMask != null) blit(c, glassMask, GCX - GR, GCY - GR, 2 * GR, 2 * GR, dstOut);
+        c.restoreToCount(dotLayer);
         if (noneA > 0) {
             p.setColor(0x9E000000);
             p.setAlpha(Math.round(0x9E * noneA));
@@ -880,6 +884,26 @@ final class ImperialPanel extends View {
     }
 
     // ------------------------------------------------------------------ colour scope helpers
+
+    private Bitmap glassMask;
+    private final Paint dstOut = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    {
+        dstOut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+    }
+
+    /** The glass reflections as an alpha mask (brightness -> alpha), so the dot can sit under them. */
+    private static Bitmap maskOf(Bitmap g) {
+        int w = g.getWidth(), hh = g.getHeight();
+        int[] px = new int[w * hh];
+        g.getPixels(px, 0, w, 0, 0, w, hh);
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            float l = ((c >> 16 & 255) * .3f + (c >> 8 & 255) * .55f + (c & 255) * .15f) / 255f;
+            px[i] = Math.min(178, Math.round(l * 255)) << 24;
+        }
+        return Bitmap.createBitmap(px, w, hh, Bitmap.Config.ARGB_8888);
+    }
 
     private static final long TLIFE = 650;
     private final java.util.ArrayList<float[]> trail = new java.util.ArrayList<>();
