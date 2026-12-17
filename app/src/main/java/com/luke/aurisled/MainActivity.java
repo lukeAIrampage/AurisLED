@@ -104,8 +104,12 @@ public class MainActivity extends Activity implements BleLed.Listener {
         });
         if (!introPlayed) {
             introPlayed = true;
-            intro = new Intro(this, root, carView, uiParts());
-            intro.start();
+            if (backdrop.mode() == Backdrop.IMPERIAL) {
+                if (imp != null) imp.boot();   // the Auris film belongs to the Auris skin; IMPERIAL TIE powers up on its own
+            } else {
+                intro = new Intro(this, root, carView, uiParts());
+                intro.start();
+            }
         }
         waitForIdle();
     }
@@ -410,6 +414,20 @@ public class MainActivity extends Activity implements BleLed.Listener {
             }
 
             @Override
+            public void onTransmission(boolean on) {
+                // the Emperor calls: the dash goes white, then both doors together (like the pad Vader kneels on); the feet stay red
+                root.removeCallbacks(dashWhite);
+                root.removeCallbacks(doorsWhite);
+                if (on) {
+                    root.postDelayed(dashWhite, 150);
+                    root.postDelayed(doorsWhite, 650);
+                } else {
+                    for (Zone z : zones) engine.setTarget(z);
+                    ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
+                }
+            }
+
+            @Override
             public void onPower(int index, boolean on) {
                 // flip switches: the zone really goes dark / comes back (the doors go with the dash)
                 Zone z = zones.get(index);
@@ -468,6 +486,17 @@ public class MainActivity extends Activity implements BleLed.Listener {
             }
         });
     }
+
+    private final Runnable dashWhite = () -> {
+        engine.setTargetColor(Zone.byCode(zones, Zone.DASH), 0xFFFFFF);
+        engine.setTargetColor(Zone.byCode(zones, Zone.FEET), 0xFF0000);
+    };
+    private final Runnable doorsWhite = () -> {
+        Zone dash = Zone.byCode(zones, Zone.DASH);
+        int k = engine.powered(Zone.DASH) ? dash.brightness : 0;
+        int v = 255 * k / 100;
+        ble.send("doors", Led.color((v << 16) | (v << 8) | v, Zone.DOORS));
+    };
 
     /** The dash colour as sent to the LEDs (scaled by its brightness): the doors follow the dash. */
     private int dashRgb() {

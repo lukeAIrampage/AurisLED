@@ -24,6 +24,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Surface;
+import android.view.TextureView;
+import android.widget.FrameLayout;
 
 import java.util.Random;
 
@@ -52,6 +56,7 @@ final class ImperialPanel extends View {
         void onGear();
         void onDoors(boolean green);
         void onPower(int index, boolean on);   // flip switch: zone 0 = DESKA (with the doors), 1 = NOGI
+        void onTransmission(boolean on);       // red button: dash, then doors go white, feet red; off = your colours back
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
@@ -104,6 +109,21 @@ final class ImperialPanel extends View {
     private boolean statusOk;
     private String statusText = "searching";
     private final long t0 = SystemClock.uptimeMillis();
+
+    // ---- red button: the Emperor's transmission (Bobas' PALP_CHAT edit) in the colour scope
+    private static final long PRE = 450;                                     // the wheel fades to black (and back) in this time
+    private static final float EZV = 1.156f, ESR = 195, EOX = 6, EOY = -9;   // clip size, screen radius, face centred
+    private TextureView tv;
+    private MediaPlayer emp;
+    private Bitmap empFrame, glassB;
+    private boolean wheelOff, empPlaying;
+    private long empT0, empReveal, empStopT, holoLast;
+    private float holoA, vidA, empVol0;
+    private boolean rbOn;                                   // red button: was in the slow transmission blink
+    private long rbEnd = -100000;                           // when that blink finished (call-waiting blink counts from here)
+    private long bootT0 = -100000;                          // panel power-up flicker
+    private final Paint vidP = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint fx = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     // ---- state
     private final boolean[] swUp = {true, true};
@@ -178,6 +198,12 @@ final class ImperialPanel extends View {
         sample = bmp("imp2_col_sample");
         for (int i = 0; i < LAY.length; i++) lay[i] = bmp("imp2_" + LAY[i]);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+        glassB = bmp("imp_holo_glass");
+        vidP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+        {   // the clip a little brighter (x1.35) with a touch more contrast (x1.06)
+            float k = 1.35f * 1.06f, o = 255 * 1.35f * (-0.03f);
+            vidP.setColorFilter(new ColorMatrixColorFilter(new ColorMatrix(new float[]{k, 0, 0, 0, o, 0, k, 0, 0, o, 0, 0, k, 0, o, 0, 0, 0, 1, 0})));
+        }
         noise = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
         int[] px = new int[128 * 128];
         for (int i = 0; i < px.length; i++) {
@@ -289,6 +315,10 @@ final class ImperialPanel extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (tv == null && getParent() instanceof ViewGroup) {
+            tv = new TextureView(getContext());
+            ((ViewGroup) getParent()).addView(tv, 0, new FrameLayout.LayoutParams(480, 480));
+        }
         h.removeCallbacks(frame);
         h.post(frame);
     }
@@ -358,7 +388,8 @@ final class ImperialPanel extends View {
         }
         light(c, L_DESKA, ledA[0] * ledA[0]);
         light(c, L_NOGI, ledA[1] * ledA[1]);
-        for (int i = 0; i < 3; i++) light(c, L_BTN + i, actA[i]);
+        for (int i = 0; i < 2; i++) light(c, L_BTN + i, actA[i]);
+        light(c, L_BTN + 2, redButton(now));
         light(c, L_FIRE, fireA[0]);
         light(c, L_FIRE_PR, fireA[1]);
         light(c, L_STATUS, !statusOk || (t % 1400) < 770 ? 1 : 0);
@@ -368,9 +399,18 @@ final class ImperialPanel extends View {
 
         drawCarScope(c, t, now);
         drawColScope(c, t);
+        drawEmperor(c, now);
         drawStrip(c);
         drawHolo(c, now);
         c.restore();
+        if (now - bootT0 < 1300) {   // power-up: the panel comes out of the dark in uneven, stepped flickers
+            long e = now - bootT0;
+            long[] at = {0, 260, 330, 520, 580, 700, 760, 900, 1000, 1140};
+            float[] v = {1, .82f, 1, .6f, .9f, .45f, .7f, .28f, .4f, .12f};
+            float a = 0;
+            for (int i = 0; i < at.length; i++) if (e >= at[i]) a = v[i];
+            c.drawColor(Math.round(a * 255) << 24);
+        }
     }
 
     private static float lerp(float a, float b, float k) {
@@ -905,6 +945,7 @@ final class ImperialPanel extends View {
         } else stopAct(2);
         stopAct(i);
         act[i] = true;
+        if (i == 2 && empStart()) return;
         if (i == 1 && startLoop()) return;   // Vader's breathing: sample-exact seamless loop until pressed again
         int id = getResources().getIdentifier(SND[i], "raw", getContext().getPackageName());
         if (id != 0) {
@@ -969,6 +1010,7 @@ final class ImperialPanel extends View {
 
     private void stopAct(int i) {
         h.removeCallbacks(actEnd[i]);
+        if (i == 2) empStop();
         if (i == 1 && loopTrack != null) {
             try {
                 loopTrack.stop();
@@ -987,6 +1029,183 @@ final class ImperialPanel extends View {
         }
         act[i] = false;
         invalidate();
+    }
+
+    // ------------------------------------------------------------------ the Emperor's transmission
+
+    /** Power-up flicker (the app opens straight into IMPERIAL TIE: no Auris film here). */
+    void boot() {
+        bootT0 = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    private boolean empStart() {
+        int id = getResources().getIdentifier("imp_holo_emperor", "raw", getContext().getPackageName());
+        if (id == 0 || tv == null || tv.getSurfaceTexture() == null) return false;
+        try {
+            releaseEmp();
+            emp = new MediaPlayer();
+            android.content.res.AssetFileDescriptor afd = getResources().openRawResourceFd(id);
+            emp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            afd.close();
+            emp.setSurface(new Surface(tv.getSurfaceTexture()));
+            emp.setVolume(0, 0);
+            emp.setOnCompletionListener(mp -> {
+                if (act[2]) stopAct(2);
+            });
+            emp.prepare();
+            emp.start();                        // runs silent and hidden while the wheel fades out, then shows up
+        } catch (Exception e) {
+            releaseEmp();
+            return false;
+        }
+        long now = SystemClock.uptimeMillis();
+        empT0 = now;
+        empReveal = now + PRE * 85 / 100;
+        empStopT = 0;
+        empPlaying = true;
+        vidA = 0;
+        wheelOff = true;
+        mixer.play(ShotMixer.WHINE_DN);
+        host.onTransmission(true);
+        return true;
+    }
+
+    private void empStop() {
+        if (!empPlaying) return;
+        empPlaying = false;
+        boolean running = emp != null && emp.isPlaying();
+        empStopT = SystemClock.uptimeMillis();
+        empVol0 = curVol;
+        h.removeCallbacks(empFinish);
+        h.postDelayed(empFinish, running ? 450 : 0);   // a cut-off message fades out first (picture and sound)
+    }
+
+    private final Runnable empFinish = () -> {
+        releaseEmp();
+        vidA = 0;
+        empStopT = 0;
+        wheelOff = false;                               // the wheel comes back
+        mixer.play(ShotMixer.WHINE_UP);
+        host.onTransmission(false);
+        invalidate();
+    };
+
+    private float curVol;
+
+    private void releaseEmp() {
+        if (emp != null) {
+            try {
+                emp.stop();
+            } catch (Exception ignored) {
+            }
+            try {
+                emp.release();
+            } catch (Exception ignored) {
+            }
+            emp = null;
+        }
+    }
+
+    /** Red button: slow blink while the transmission runs; when it ends a lit blink finishes its beat, then
+     *  "call waiting": a quick double blink every 5 s. */
+    private float redButton(long now) {
+        float tg;
+        boolean fast = false;
+        if (act[2]) {
+            rbOn = true;
+            tg = (now / 800) % 2 == 0 ? 1 : .12f;
+        } else {
+            if (rbOn) {
+                rbOn = false;
+                rbEnd = (now / 800) % 2 == 0 ? (now / 800 + 1) * 800 : now;
+            }
+            if (now < rbEnd) tg = 1;
+            else if (now - rbEnd < 450) tg = 0;
+            else {
+                long ph = (now - rbEnd) % 5000;
+                tg = ph < 110 || (ph >= 240 && ph < 350) ? 1 : 0;
+                fast = true;
+            }
+        }
+        actA[2] += (tg - actA[2]) * (fast ? 1f : .3f);
+        return actA[2];
+    }
+
+    private void drawEmperor(Canvas c, long now) {
+        long dt = holoLast == 0 ? 0 : now - holoLast;
+        holoLast = now;
+        holoA = Math.max(0, Math.min(1, holoA + (wheelOff ? 1 : -1) * dt / (float) PRE));
+        if (empPlaying && now >= empReveal) vidA = 1;
+        if (empStopT != 0) {
+            float k = Math.max(0, 1 - (now - empStopT) / 450f);
+            vidA = Math.min(vidA, k);
+            setVol(empVol0 * k);
+        } else if (empPlaying && emp != null) {
+            float g = 0;
+            if (now >= empReveal) {
+                try {
+                    float t = emp.getCurrentPosition() / 1000f, d = Math.max(1, emp.getDuration() / 1000f);
+                    g = Math.max(0, Math.min(1, Math.min((t - .25f) / .7f, (d - t) / .9f)));   // smooth in, smooth out
+                } catch (Exception ignored) {
+                }
+            }
+            setVol(g);
+        }
+        if (holoA <= 0 && vidA <= 0) return;
+        float cx = COL_X + GCX, cy = SC_Y + GCY;
+        int a = Math.round(holoA * 255);
+        fx.setXfermode(null);
+        fx.setAlpha(255);
+        // 1) the wheel goes black (its coloured rim too, right up to the bezel)
+        fx.setShader(new RadialGradient(cx, cy, GR + 8, new int[]{0xFF000000, 0xFF000000, 0x00000000}, new float[]{0, (GR + 5) / (GR + 8), 1}, Shader.TileMode.CLAMP));
+        fx.setAlpha(a);
+        c.drawCircle(cx, cy, GR + 8, fx);
+        // 2) the lit screen surface (dark grey glass, faint scan lines), so the screen reads edge to edge
+        fx.setShader(new RadialGradient(cx, cy, ESR, new int[]{0xFF1D2126, 0xFF16191D, 0xFF101215}, new float[]{0, .65f, 1}, Shader.TileMode.CLAMP));
+        fx.setAlpha(a);
+        c.drawCircle(cx, cy, ESR, fx);
+        fx.setShader(null);
+        c.save();
+        path.reset();
+        path.addCircle(cx, cy, ESR, Path.Direction.CW);
+        c.clipPath(path);
+        fx.setColor(0xFFFFFFFF);
+        fx.setAlpha(Math.round(.035f * a));
+        for (float y = cy - ESR; y < cy + ESR; y += 3) c.drawRect(cx - ESR, y, cx + ESR, y + 1, fx);
+        // 3) the Emperor, added on top (black = nothing)
+        if (vidA > 0 && tv != null) {
+            try {
+                if (empFrame == null) empFrame = Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888);
+                tv.getBitmap(empFrame);
+                float w = 2 * GR * EZV;
+                vidP.setAlpha(Math.round(vidA * 255));
+                blit(c, empFrame, cx + EOX - w / 2, cy + EOY - w / 2, w, w, vidP);
+            } catch (Exception ignored) {
+            }
+        }
+        // 4) shadow on the sides, like on the car scope
+        fx.setShader(new LinearGradient(cx - ESR, 0, cx + ESR, 0, new int[]{0x73000000, 0, 0, 0x73000000}, new float[]{0, .22f, .78f, 1}, Shader.TileMode.CLAMP));
+        fx.setAlpha(a);
+        c.drawRect(cx - ESR, cy - ESR, cx + ESR, cy + ESR, fx);
+        c.restore();
+        // 5) the edge: the bezel's own shadow, measured on the wheel in the photo (full to 183 px, nothing at 195 px)
+        fx.setShader(new RadialGradient(cx, cy, ESR, new int[]{0x00000000, 0x00000000, 0x2B000000, 0x91000000, 0xDE000000, 0xFF000000},
+                new float[]{0, 183 / ESR, 186 / ESR, 189 / ESR, 192 / ESR, 1}, Shader.TileMode.CLAMP));
+        fx.setAlpha(a);
+        c.drawCircle(cx, cy, ESR, fx);
+        fx.setShader(null);
+        // 6) the glass keeps its reflections on top
+        add.setAlpha(a);
+        if (glassB != null) blit(c, glassB, cx - GR, cy - GR, 2 * GR, 2 * GR, add);
+    }
+
+    private void setVol(float v) {
+        curVol = v;
+        if (emp != null) try {
+            emp.setVolume(v, v);
+        } catch (Exception ignored) {
+        }
     }
 
     // ------------------------------------------------------------------ touch
@@ -1047,6 +1266,7 @@ final class ImperialPanel extends View {
                         lastTap = now;
                         colorAt(x, y, false);
                     }
+                    mixer.toneOn(wheelLevel(x, y));   // the hum: highest in the white centre, lowest at the rim
                 }
                 if (!none && x >= ST_X && x <= ST_X + ST_W && y >= ST_Y && y <= ST_Y + ST_H) {
                     tKind = T_STRIP;
@@ -1060,7 +1280,10 @@ final class ImperialPanel extends View {
                     float dy = y - tY0;
                     if (dy < -22 && !swUp[tIdx]) flip(tIdx, true);
                     else if (dy > 22 && swUp[tIdx]) flip(tIdx, false);
-                } else if (tKind == T_COL && !tDone) colorAt(x, y, false);
+                } else if (tKind == T_COL && !tDone) {
+                    colorAt(x, y, false);
+                    mixer.toneSet(wheelLevel(x, y));
+                }
                 else if (tKind == T_STRIP) mixer.toneSet(brightnessAt(y, false));
                 return true;
             case MotionEvent.ACTION_UP:
@@ -1084,7 +1307,10 @@ final class ImperialPanel extends View {
                         holoOut = 0;
                     }
                 }
-                else if (tKind == T_COL && !tDone) colorAt(x, y, true);
+                else if (tKind == T_COL) {
+                    if (!tDone) colorAt(x, y, true);
+                    mixer.toneOff();
+                }
                 else if (tKind == T_STRIP) {
                     brightnessAt(y, true);
                     mixer.toneOff();
@@ -1095,6 +1321,11 @@ final class ImperialPanel extends View {
             }
         }
         return true;
+    }
+
+    private int wheelLevel(float x, float y) {
+        float d = (float) Math.hypot(x - (COL_X + GCX), y - (SC_Y + GCY));
+        return Math.round(100 * (1 - Math.min(1, d / (GR * .94f))));
     }
 
     boolean switchUp(int i) {

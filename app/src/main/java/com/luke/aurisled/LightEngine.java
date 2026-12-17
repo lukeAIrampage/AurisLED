@@ -74,6 +74,14 @@ final class LightEngine {
         start();
     }
 
+    /** Ease a zone to a colour without changing the zone itself (effects: the Emperor's transmission). */
+    void setTargetColor(Zone z, int rgb) {
+        Zone t = new Zone(z.name, z.code);
+        t.color = rgb;
+        t.brightness = z.brightness;
+        setTarget(t);
+    }
+
     /** IMPERIAL TIE flip switch: power a zone on (fades up) or off (drops out). */
     void setPower(int code, boolean on) {
         State st = states.get(code);
