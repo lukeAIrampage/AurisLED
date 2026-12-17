@@ -404,6 +404,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
             public void onGear() {
                 openSettings();
             }
+
+            @Override
+            public void onEgg() {
+                if (egg != null) egg.play();
+            }
         });
         auris.setAlpha(0f);
         auris.setVisibility(backdrop.mode() == Backdrop.AURIS ? View.VISIBLE : View.GONE);
