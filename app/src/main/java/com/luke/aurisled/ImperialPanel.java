@@ -1465,6 +1465,7 @@ final class ImperialPanel extends View {
         tDone = true;
         swUp[i] = up;
         mixer.play(ShotMixer.FLIP + (flipRot++ % 3));
+        if (up) mixer.play(ShotMixer.GLIDE);   // the LEDs coming on get their own rising glide
         host.onPower(i, up);
         none = !swUp[0] && !swUp[1];
         if (!none) {
