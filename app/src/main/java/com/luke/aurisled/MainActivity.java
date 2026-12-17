@@ -517,15 +517,18 @@ public class MainActivity extends Activity implements BleLed.Listener {
         });
     }
 
+    /** The transmission's LED colour: the pale blue of the brightness bars (sampled from the panel photo). */
+    private static final int HOLO_LED = 0xB9E8FF;
+
     private final Runnable dashWhite = () -> {
-        engine.setTargetColor(Zone.byCode(zones, Zone.DASH), 0xFFFFFF);
+        engine.setTargetColor(Zone.byCode(zones, Zone.DASH), HOLO_LED);
         engine.setTargetColor(Zone.byCode(zones, Zone.FEET), 0xFF0000);
     };
     private final Runnable doorsWhite = () -> {
         Zone dash = Zone.byCode(zones, Zone.DASH);
         int k = engine.powered(Zone.DASH) ? dash.brightness : 0;
-        int v = 255 * k / 100;
-        ble.send("doors", Led.color((v << 16) | (v << 8) | v, Zone.DOORS));
+        int c = HOLO_LED;
+        ble.send("doors", Led.color(((c >> 16 & 255) * k / 100) << 16 | ((c >> 8 & 255) * k / 100) << 8 | (c & 255) * k / 100, Zone.DOORS));
     };
 
     /** Full screen: the radio's status bar and navigation buttons go away (swipe from the edge brings them back for a moment). */
