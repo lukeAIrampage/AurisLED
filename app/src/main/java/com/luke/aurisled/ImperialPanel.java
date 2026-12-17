@@ -813,11 +813,20 @@ final class ImperialPanel extends View {
         if (rp != null) {
             // black targeting reticle, drawn "under the glass": the curved lens squeezes it as it nears the edge
             float[] pc = lensIn(rp[0] - GCX, rp[1] - GCY);
-            float R = 14, a = 7, g = 3.2f;
-            float[][][] segs = {
-                    {{-R, -(R - a)}, {-R, -R}, {-(R - a), -R}}, {{R, -(R - a)}, {R, -R}, {R - a, -R}},
-                    {{-R, R - a}, {-R, R}, {-(R - a), R}}, {{R, R - a}, {R, R}, {R - a, R}},
-                    {{-g - 5, 0}, {-g, 0}}, {{g, 0}, {g + 5, 0}}, {{0, -g - 5}, {0, -g}}, {{0, g}, {0, g + 5}}};
+            float R = 13, g = 3.2f;
+            float[][][] segs = new float[8][][];
+            for (int qd = 0; qd < 4; qd++) {          // round reticle: four arcs on the diagonals (no square corners)
+                float[][] arc = new float[7][];
+                for (int j = 0; j < 7; j++) {
+                    double an = Math.toRadians(45 + 90 * qd - 28 + 56 * j / 6.0);
+                    arc[j] = new float[]{(float) (R * Math.cos(an)), (float) (R * Math.sin(an))};
+                }
+                segs[qd] = arc;
+            }
+            segs[4] = new float[][]{{-g - 5, 0}, {-g, 0}};
+            segs[5] = new float[][]{{g, 0}, {g + 5, 0}};
+            segs[6] = new float[][]{{0, -g - 5}, {0, -g}};
+            segs[7] = new float[][]{{0, g}, {0, g + 5}};
             path.reset();
             for (float[][] sg : segs) {
                 boolean first = true;
@@ -895,9 +904,10 @@ final class ImperialPanel extends View {
     // ------------------------------------------------------------------ colour scope helpers
 
     private int pick(float x, float y) {
-        int px = Math.max(0, Math.min(112, Math.round(x * 113 / 452f)));
-        int py = Math.max(0, Math.min(112, Math.round(y * 113 / 452f)));
-        return vivid(sample.getPixel(px, py), px - 56.5f, py - 56.5f);
+        float sx = x * 113 / 452f - 56.5f, sy = y * 113 / 452f - 56.5f, r = (float) Math.hypot(sx, sy), f = r > 43 ? 43 / r : 1;
+        int px = Math.max(0, Math.min(112, Math.round(56.5f + sx * f)));   // hue read inside r 43 (glare on the photo's rim)
+        int py = Math.max(0, Math.min(112, Math.round(56.5f + sy * f)));
+        return vivid(sample.getPixel(px, py), sx, sy);
     }
 
     /** The photo's rim is washed out by the glass (max ~80% saturation, red = FF1E1F = pink on the strip).
@@ -920,13 +930,14 @@ final class ImperialPanel extends View {
         if (col == 0xFFFFFF) return new float[]{GCX, GCY};
         if (col == ringFor && ringCache != null) return ringCache;
         int r0 = col >> 16 & 255, g0 = col >> 8 & 255, b0 = col & 255;
-        float lim = GR * .94f * 113 / 452f, best = Float.MAX_VALUE;
+        float lim = GR * .96f * 113 / 452f, best = Float.MAX_VALUE;
         int bx = 56, by = 56;
         for (int y = 0; y < 113; y++)
             for (int x = 0; x < 113; x++) {
                 float dx = x - 56.5f, dy = y - 56.5f;
                 if (dx * dx + dy * dy > lim * lim) continue;
-                int c = vivid(sample.getPixel(x, y), dx, dy);
+                float rr = (float) Math.hypot(dx, dy), ff = rr > 43 ? 43 / rr : 1;
+                int c = vivid(sample.getPixel(Math.round(56.5f + dx * ff), Math.round(56.5f + dy * ff)), dx, dy);
                 float e = sq((c >> 16 & 255) - r0) + sq((c >> 8 & 255) - g0) + sq((c & 255) - b0);
                 if (e < best) {
                     best = e;
@@ -1373,7 +1384,7 @@ final class ImperialPanel extends View {
     }
 
     private void colorAt(float x, float y, boolean done) {
-        float lx = x - COL_X, ly = y - SC_Y, dx = lx - GCX, dy = ly - GCY, d = (float) Math.hypot(dx, dy), lim = GR * .94f;
+        float lx = x - COL_X, ly = y - SC_Y, dx = lx - GCX, dy = ly - GCY, d = (float) Math.hypot(dx, dy), lim = GR * .96f;
         if (d > lim) {
             lx = GCX + dx * lim / d;
             ly = GCY + dy * lim / d;
