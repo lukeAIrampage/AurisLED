@@ -148,16 +148,42 @@ final class AurisPanel extends View {
         invalidate();
     }
 
+    // Each zone button moves along one path: 0 = OFF, 1 = fully pressed, 2 = ON.
+    // Press: eases into "pressed" and stays there while held. Release: from wherever it is, it carries on
+    // through the rest of the way into ON. A button that goes from ON to OFF only lets its diode fade (fade mode).
+    private final float[] bp = new float[3], bp0 = new float[3], bp1 = new float[3];
+    private final boolean[] bFade = new boolean[3];
+
+    private float bpAt(int b, long now) {
+        if (btnDur[b] <= 0) return bp1[b];
+        float t = Math.min(1f, (now - btnT0[b]) / (float) btnDur[b]);
+        float e = 1 - (1 - t) * (1 - t) * (1 - t);   // ease-out: starts moving at once, settles softly
+        return bp0[b] + (bp1[b] - bp0[b]) * e;
+    }
+
     private void setBtn(int b, int st, boolean animate) {
         if (btnSt[b] == st && btnT0[b] != 0) return;
-        for (int k = 0; k < 3; k++) btnFrom[b][k] = btnA[b][k];
+        long now = SystemClock.uptimeMillis();
+        float cur = btnT0[b] == 0 ? (st == 2 ? 2 : 0) : bpAt(b, now);
+        if (bFade[b] && btnDur[b] > 0 && now - btnT0[b] >= btnDur[b]) cur = 0;
         btnSt[b] = st;
-        btnDur[b] = Anim.ms(st == 1 ? 120 : 220);
-        btnT0[b] = SystemClock.uptimeMillis();
-        if (!animate || btnDur[b] == 0) {
-            for (int k = 0; k < 3; k++) btnA[b][k] = k == st ? 1f : 0f;
-            btnT0[b] = 1;
-            btnDur[b] = 0;
+        btnT0[b] = now;
+        bFade[b] = false;
+        float to = st;
+        long dur;
+        if (st == 0 && cur > 1) {                 // ON -> OFF: just the diode going out
+            bFade[b] = true;
+            to = 1;
+            dur = 220;
+        } else if (st == 1) dur = Math.round(130 * Math.abs(1 - cur));
+        else if (st == 2) dur = Math.round((cur < 1 ? (1 - cur) * 130 : 0) + 200 * (2 - Math.max(cur, 1)));
+        else dur = Math.round(150 * cur);
+        bp0[b] = cur;
+        bp1[b] = to;
+        btnDur[b] = animate ? Anim.ms(dur) : 0;
+        if (!animate) {
+            bp1[b] = st;
+            bFade[b] = false;
         }
         invalidate();
     }
@@ -249,14 +275,21 @@ final class AurisPanel extends View {
         c.restore();
         img.setColorFilter(null);
 
-        // zone buttons: three stacked states cross-fading
+        // zone buttons: OFF always underneath; PRESSED and ON on top, following each button's press path
         for (int b = 0; b < 3; b++) {
-            float t = btnDur[b] == 0 ? 1f : (now - btnT0[b]) / (float) btnDur[b];
-            if (t < 1f) more = true;
-            float e = ease(t);
+            if (btnDur[b] > 0 && now - btnT0[b] < btnDur[b]) more = true;
+            float pv = bpAt(b, now);
+            if (bFade[b] && btnDur[b] > 0 && now - btnT0[b] >= btnDur[b]) {
+                bFade[b] = false;
+                bp0[b] = bp1[b] = 0;
+                btnDur[b] = 0;
+                pv = 0;
+            }
+            btnA[b][0] = 1f;
+            btnA[b][1] = bFade[b] ? 0f : (pv <= 1 ? pv : 2 - pv);
+            btnA[b][2] = Math.max(0f, pv - 1);
             for (int k = 0; k < 3; k++) {
-                btnA[b][k] = btnFrom[b][k] + ((k == btnSt[b] ? 1f : 0f) - btnFrom[b][k]) * e;
-                float a = k == 0 ? 1f : btnA[b][k];   // OFF always underneath at full strength; PRESSED / ON fade on top of it
+                float a = btnA[b][k];
                 if (a <= 0.002f) continue;
                 img.setAlpha(Math.round(255 * a));
                 Bitmap bm = btn[b][k];
