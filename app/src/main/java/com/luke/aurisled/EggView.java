@@ -34,7 +34,8 @@ final class EggView extends View {
 
     interface Host {
         /** LEDs during the egg: dash, feet, doors as final RGB (already scaled by level). */
-        void onEggLeds(int dash, int feet, int doors);
+        /** flash: the green shot colour for DESKA + DRZWI, sent as is; -1 = none. */
+        void onEggLeds(int dash, int feet, int flash);
         void onEggEnd();
     }
 
@@ -255,7 +256,7 @@ final class EggView extends View {
             int dt = t - s0;
             if (dt >= 0 && dt < 130) g = Math.max(g, dt < 25 ? 1 : (float) Math.exp(-(dt - 25) / 30.0));
         }
-        doors = g > .02f ? mix(RED, GREEN, g * 1.4f) : RED;
+        doors = g > .02f ? mix(dash, GREEN, g * 1.4f) : -1;   // DESKA + DRZWI: green on every shot
         host.onEggLeds(dash, feet, doors);
     }
 

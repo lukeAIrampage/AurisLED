@@ -102,24 +102,18 @@ public class MainActivity extends Activity implements BleLed.Listener {
         root.addView(blackout, new FrameLayout.LayoutParams(MATCH, MATCH));
         // the easter egg sits on top of everything
         egg = new EggView(this, new EggView.Host() {
-            private int lastDoors = -1;
 
             @Override
-            public void onEggLeds(int dash, int feet, int doors) {
+            public void onEggLeds(int dash, int feet, int flash) {
                 engine.setTargetRgb(Zone.byCode(zones, Zone.DASH), dash);
                 engine.setTargetRgb(Zone.byCode(zones, Zone.FEET), feet);
-                int d = engine.powered(Zone.DASH) ? doors : 0;
-                if (d != lastDoors) {
-                    lastDoors = d;
-                    ble.send("doors", Led.color(d, Zone.DOORS));
-                }
+                engine.flash(Zone.DASH, flash);   // green shots on DESKA + DRZWI, sent as is
             }
 
             @Override
             public void onEggEnd() {
-                lastDoors = -1;
+                engine.flash(Zone.DASH, -1);
                 for (Zone z : zones) engine.setTarget(z);
-                ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
             }
         });
         root.addView(egg, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -447,9 +441,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
             @Override
             public void onDoors(boolean green) {
-                // FIRE: the doors (their own channel) flash pure green, then go back to the dash colour
-                if (green) ble.send("doors", Led.color(0x00FF00, Zone.DOORS));
-                else ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
+                // FIRE: DESKA + DRZWI (the doors run off the dash output) flash pure green, then back to their colour
+                engine.flash(Zone.DASH, green ? 0x00FF00 : -1);
             }
 
             @Override

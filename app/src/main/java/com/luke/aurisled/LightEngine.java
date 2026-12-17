@@ -31,6 +31,7 @@ final class LightEngine {
         float th, ts, tv, tb;      // target
         float vh, vs, vv, vb;      // spring velocities
         int lastSent = -1;
+        int flash = -1;            // a flash colour sent as is (blaster / easter egg), -1 = none
     }
 
     private final BleLed ble;
@@ -99,6 +100,17 @@ final class LightEngine {
         start();
     }
 
+    /** A flash on a zone (FIRE, easter egg): the colour goes out at once, no easing; -1 ends it. Only on a powered zone. */
+    void flash(int code, int rgb) {
+        State st = states.get(code);
+        if (st == null) return;
+        int f = rgb >= 0 && st.tp > 0.5f ? rgb : -1;
+        if (f == st.flash) return;
+        st.flash = f;
+        st.lastSent = -1;
+        start();
+    }
+
     boolean powered(int code) {
         State st = states.get(code);
         return st == null || st.tp > 0.5f;
@@ -149,7 +161,7 @@ final class LightEngine {
                     st.vh = st.vs = st.vv = st.vb = st.vp = 0;
                 }
 
-                int rgb = output(st);
+                int rgb = st.flash >= 0 ? st.flash : output(st);
                 if (rgb != st.lastSent) {
                     if (ready) {
                         ble.send("c" + e.getKey(), Led.color(rgb, e.getKey()));
