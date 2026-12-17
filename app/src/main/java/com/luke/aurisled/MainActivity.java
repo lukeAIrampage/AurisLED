@@ -82,7 +82,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             }
         }
         loadFavorites();
-        Anim.on = prefs.getBoolean("uianim", true);
+        Anim.on = true;   // UI animation is always on (the toggle is gone)
         selected = prefs.getInt("selected", -1);
         if (selected >= zones.size()) selected = -1;
 
@@ -989,7 +989,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (hasPermissions()) ble.start();
         else askPermissions();
         // coming back to the front (no intro video): the UI arrives with the same wave
-        if (!firstStart && intro == null && prefs.getBoolean("uianim", true)) {
+        if (!firstStart && intro == null) {
             UiWave.run(uiParts(), 0.7f, carView); // 30 % faster, car fades in too
             if (auris != null && backdrop.mode() == Backdrop.AURIS) { // AURIS: the dashboard comes back with one soft fade
                 auris.setAlpha(0f);

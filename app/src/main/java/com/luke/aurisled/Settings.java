@@ -289,74 +289,6 @@ final class Settings {
         }
         paintTiles(c, frames, names, sel[0]);
 
-        View line = new View(c);
-        line.setBackgroundColor(0x14FFFFFF);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(c, 1) / 2));
-        llp.topMargin = dp(c, 16);
-        llp.bottomMargin = dp(c, 6);
-        card.addView(line, llp);
-
-        LinearLayout row = new LinearLayout(c);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView an = label(c, "UI ANIMATION", 13, 0xFFFFFFFF);
-        row.addView(an, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        final Toggle tg = new Toggle(c, uiAnim);
-        tg.setOnChange(() -> l.onUiAnimation(tg.isOn()));
-        row.addView(tg, new LinearLayout.LayoutParams(dp(c, 66), dp(c, 44)));
-        card.addView(row);
-
-        // ---- TEST KANAŁÓW: find which zone byte drives the doors on their own
-        View line2 = new View(c);
-        line2.setBackgroundColor(0x14FFFFFF);
-        LinearLayout.LayoutParams l2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(c, 1) / 2));
-        l2.topMargin = dp(c, 6);
-        l2.bottomMargin = dp(c, 12);
-        card.addView(line2, l2);
-        card.addView(label(c, "TEST KANAŁÓW", 12, 0x99FFFFFF));
-        final int[] zone = {0x20};
-        final boolean[] tested = {false};
-        LinearLayout tz = new LinearLayout(c);
-        tz.setOrientation(LinearLayout.HORIZONTAL);
-        tz.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams tzl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tzl.topMargin = dp(c, 10);
-        card.addView(tz, tzl);
-        final TextView code = chip(c, "", 0x1FFFFFFF);
-        code.setMinWidth(dp(c, 84));
-        final Runnable showCode = () -> code.setText(String.format("0x%02X", zone[0]));
-        showCode.run();
-        TextView minus = chip(c, "\u2039", 0x12FFFFFF), plus = chip(c, "\u203A", 0x12FFFFFF);
-        minus.setOnClickListener(v -> { zone[0] = (zone[0] + 255) % 256; showCode.run(); });
-        plus.setOnClickListener(v -> { zone[0] = (zone[0] + 1) % 256; showCode.run(); });
-        tz.addView(minus);
-        tz.addView(code, gapLp(c, 6));
-        tz.addView(plus, gapLp(c, 6));
-        int[] quick = {0x10, 0x20, 0x40};
-        for (final int q : quick) {
-            TextView b = chip(c, String.format("0x%02X", q), 0x12FFFFFF);
-            b.setOnClickListener(v -> { zone[0] = q; showCode.run(); });
-            tz.addView(b, gapLp(c, q == 0x10 ? 18 : 6));
-        }
-        LinearLayout tc = new LinearLayout(c);
-        tc.setOrientation(LinearLayout.HORIZONTAL);
-        tc.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams tcl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tcl.topMargin = dp(c, 8);
-        card.addView(tc, tcl);
-        String[] cn = {"CZERWONY", "ZIELONY", "NIEBIESKI", "BIAŁY", "ZGAŚ"};
-        int[] cv = {0xFF0000, 0x00FF00, 0x0000FF, 0xFFFFFF, 0x000000};
-        int[] cb = {0x55FF3030, 0x5530FF50, 0x553060FF, 0x40FFFFFF, 0x12FFFFFF};
-        for (int i = 0; i < cn.length; i++) {
-            final int rgb = cv[i];
-            TextView b = chip(c, cn[i], cb[i]);
-            b.setOnClickListener(v -> { tested[0] = true; l.onTest(zone[0], rgb); });
-            tc.addView(b, i == 0 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT) : gapLp(c, 6));
-        }
-        TextView back = chip(c, "PRZYWRÓĆ", 0x12FFFFFF);
-        back.setOnClickListener(v -> { tested[0] = false; l.onTestRestore(); });
-        tc.addView(back, gapLp(c, 18));
-
         // centred on the screen
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         dim.addView(card, lp);
@@ -367,12 +299,9 @@ final class Settings {
         card.animate().scaleX(1f).scaleY(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
         dim.animate().alpha(1f).setDuration(Anim.ms(260)).setInterpolator(SOFT).start();
         open = dim;
-        closer = () -> {
-            if (tested[0]) l.onTestRestore();
-        };
+        closer = null;
         dim.setOnClickListener(v -> {
             open = null;
-            if (tested[0]) l.onTestRestore(); // closing the menu puts your colours back
             dim.animate().alpha(0f).setDuration(Anim.ms(220)).setInterpolator(SOFT)
                     .withEndAction(() -> root.removeView(dim)).start();
         });
