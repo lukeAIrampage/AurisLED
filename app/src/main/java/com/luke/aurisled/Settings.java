@@ -251,7 +251,7 @@ final class Settings {
         // 3:2 beauty-shot tiles, as big as the screen allows (up to 240 dp wide)
         int tw = Math.min(dp(c, 240), (int) ((c.getResources().getDisplayMetrics().widthPixels * 0.92f - dp(c, 40 + 24 + 18)) / 3));
         int th = tw * 2 / 3;
-        for (int i : Backdrop.MENU) {   // in menu order: MODERN, IMPERIAL TIE, AURIS
+        for (int i : Backdrop.MENU) {   // in menu order: MODERN, AURIS, IMPERIAL TIE
             final int m = i;
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);

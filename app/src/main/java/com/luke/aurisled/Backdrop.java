@@ -20,7 +20,7 @@ final class Backdrop extends View {
     static final int REGULAR = 0, CARBON = 1, WALNUT = 2, LEATHER = 3, AURIS = 4, IMPERIAL = 5, COUNT = 6;
     static final String[] NAMES = {"MODERN", "CARBON", "ORZECH", "SKÓRA", "AURIS", "IMPERIAL TIE"};
     /** Skins offered in the menu (CARBON, ORZECH and SKÓRA are kept in the code, hidden). */
-    static final int[] MENU = {REGULAR, IMPERIAL, AURIS};
+    static final int[] MENU = {REGULAR, AURIS, IMPERIAL};
     // AURIS draws its own panel on top; under it (during the intro) the cabin stays plain dark
     private static final int[] RES = {0, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, 0, 0};
     private static final int[] TILE = {R.drawable.modern_thumb, R.drawable.bg_carbon, R.drawable.bg_walnut, R.drawable.bg_leather, R.drawable.auris_thumb, R.drawable.imp_thumb};
