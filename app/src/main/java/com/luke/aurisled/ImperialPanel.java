@@ -1127,10 +1127,12 @@ final class ImperialPanel extends View {
         return liveT < 0 || now - liveT > 900;
     }
 
-    private final Runnable onlineSound = () -> {
+    private final Runnable onlineSound = this::playOnline;
+
+    private void playOnline() {
         mixer.start();
         mixer.play(ShotMixer.ONLINE);   // through our own low-latency mixer: starts on the frame the car scope flickers on
-    };
+    }
 
     /** A scope with its screen off: black up to the bezel, the glass still catching the light. */
     private void scopeDead(Canvas c, float cx, float cy, float a, float glassK) {
