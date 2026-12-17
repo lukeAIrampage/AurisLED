@@ -145,6 +145,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             }
         }
         waitForIdle();
+        root.postDelayed(() -> Backdrop.preloadTiles(getResources()), 3000);   // the settings tiles, ready before the menu is opened
     }
 
     // ------------------------------------------------------------------ UI

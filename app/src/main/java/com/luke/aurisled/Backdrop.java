@@ -85,6 +85,17 @@ final class Backdrop extends View {
         anim.start();
     }
 
+    /** Decode the skin-menu tiles ahead of time (called shortly after start), so the menu opens with them ready. */
+    static void preloadTiles(android.content.res.Resources r) {
+        for (int m : MENU) {
+            int id = TILE[m];
+            if (id == 0 || CACHE.containsKey(id)) continue;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            CACHE.put(id, BitmapFactory.decodeResource(r, id, o));
+        }
+    }
+
     private Bitmap bitmap(int m) {
         int id = glow ? RES[m] : TILE[m];
         if (id == 0) return null;
