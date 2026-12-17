@@ -897,10 +897,21 @@ final class ImperialPanel extends View {
     private int pick(float x, float y) {
         int px = Math.max(0, Math.min(112, Math.round(x * 113 / 452f)));
         int py = Math.max(0, Math.min(112, Math.round(y * 113 / 452f)));
-        int c = sample.getPixel(px, py);
-        int r0 = c >> 16 & 255, g0 = c >> 8 & 255, b0 = c & 255;
-        int m = Math.max(1, Math.max(r0, Math.max(g0, b0)));
-        return (r0 * 255 / m) << 16 | (g0 * 255 / m) << 8 | (b0 * 255 / m);
+        return vivid(sample.getPixel(px, py), px - 56.5f, py - 56.5f);
+    }
+
+    /** The photo's rim is washed out by the glass (max ~80% saturation, red = FF1E1F = pink on the strip).
+     *  Keep the photo's hue, push saturation to 100% towards the rim, snap near-red to pure FF0000. */
+    private static int vivid(int c, float dx, float dy) {
+        float[] hsv = new float[3];
+        android.graphics.Color.RGBToHSV(c >> 16 & 255, c >> 8 & 255, c & 255, hsv);
+        float t = (float) Math.hypot(dx, dy) / (GR * .94f * 113 / 452f);
+        float k = Math.max(0, Math.min(1, (t - .55f) / .35f));
+        k = k * k * (3 - 2 * k);
+        hsv[1] = hsv[1] + (1 - hsv[1]) * k;
+        if (k > .5f && (hsv[0] < 4 || hsv[0] > 356)) hsv[0] = 0;
+        hsv[2] = 1;
+        return android.graphics.Color.HSVToColor(hsv) & 0xFFFFFF;
     }
 
     private float[] ringPos() {
@@ -915,10 +926,8 @@ final class ImperialPanel extends View {
             for (int x = 0; x < 113; x++) {
                 float dx = x - 56.5f, dy = y - 56.5f;
                 if (dx * dx + dy * dy > lim * lim) continue;
-                int c = sample.getPixel(x, y);
-                int rr = c >> 16 & 255, gg = c >> 8 & 255, bb = c & 255;
-                int m = Math.max(1, Math.max(rr, Math.max(gg, bb)));
-                float e = sq(rr * 255f / m - r0) + sq(gg * 255f / m - g0) + sq(bb * 255f / m - b0);
+                int c = vivid(sample.getPixel(x, y), dx, dy);
+                float e = sq((c >> 16 & 255) - r0) + sq((c >> 8 & 255) - g0) + sq((c & 255) - b0);
                 if (e < best) {
                     best = e;
                     bx = x;
