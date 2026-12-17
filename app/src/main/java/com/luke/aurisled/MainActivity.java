@@ -72,8 +72,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
             z.brightness = prefs.getInt("b_" + z.code, 100);
         }
         // IMPERIAL TIE always starts with every zone pure red at full brightness
-        int bg0 = prefs.getInt("bg", 0);
-        if (bg0 == Backdrop.IMPERIAL || bg0 == 1 || bg0 == 3) {
+        int bgStart = prefs.getInt("bg", 0);
+        if (bgStart == Backdrop.IMPERIAL || bgStart == 1 || bgStart == 3) {
             for (Zone z : zones) {
                 z.color = 0xFF0000;
                 z.brightness = 100;
@@ -87,7 +87,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         ble = new BleLed(this, this);
         engine = new LightEngine(ble);
         for (Zone z : zones) engine.init(z);
-        if (bg0 == Backdrop.IMPERIAL || bg0 == 1 || bg0 == 3) engine.resendAll();   // make sure the red actually goes out once connected
+        if (bgStart == Backdrop.IMPERIAL || bgStart == 1 || bgStart == 3) engine.resendAll();   // make sure the red actually goes out once connected
         // CARBON (and the hidden SKÓRA) are retired: IMPERIAL TIE takes their place
         int bg0 = prefs.getInt("bg", Backdrop.REGULAR);
         if (bg0 == Backdrop.CARBON || bg0 == Backdrop.LEATHER) prefs.edit().putInt("bg", Backdrop.IMPERIAL).apply();
