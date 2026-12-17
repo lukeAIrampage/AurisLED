@@ -14,7 +14,7 @@ import java.util.ArrayList;
  * IMPERIAL TIE sound: a tiny mixer on its own audio thread.
  *
  * Blaster shots are placed sample-exact on a 166.7 ms grid (8000 samples at 48 kHz), so holding FIRE gives
- * a perfectly even burst. On release the trail (last shot + reverb) lands on the NEXT grid slot, so the rhythm
+ * a perfectly even burst. On release no extra shot is fired: the last shot rings on with the trail, so the rhythm
  * never skips. The door flashes follow the same clock: {@link #doorsOn()} asks the audio hardware which
  * sample is playing right now.
  */
@@ -45,6 +45,8 @@ final class ShotMixer {
     private volatile boolean run;
     private long written;          // samples handed to the track so far
     private boolean held, releaseReq;
+    private short[] trail;
+    private long lastAt = -1;   // start sample of the last shot fired
     private long t0;
     private int n;
     // brightness sub tone: a quiet low hum whose pitch follows the gauge level
@@ -56,6 +58,9 @@ final class ShotMixer {
         snd[SHOT_A] = pcm(c, "imp_shot_a");
         snd[SHOT_B] = pcm(c, "imp_shot_b");
         snd[TAIL] = pcm(c, "imp_shot_tail");
+        // the trail half only: shot_tail opens with the shot itself (0.2 s), which the last held shot already played
+        int cut = Math.min(snd[TAIL].length, RATE / 5);
+        trail = java.util.Arrays.copyOfRange(snd[TAIL], cut, snd[TAIL].length);
         for (int i = 0; i < 3; i++) {
             snd[FLIP + i] = pcm(c, "imp_flip" + i);
             snd[BTN + i] = pcm(c, "imp_btn_press" + i);
@@ -220,12 +225,14 @@ final class ShotMixer {
                 if (held) {
                     while (t0 + (long) n * PER < written + LOOKAHEAD) {
                         addShot(n % 2 == 0 ? SHOT_A : SHOT_B, t0 + (long) n * PER);
+                        lastAt = t0 + (long) n * PER;
                         n++;
                     }
                 }
                 if (releaseReq) {
                     releaseReq = false;
-                    addShot(TAIL, Math.max(t0 + (long) n * PER, written));
+                    // no extra shot on release: the last shot just rings on (trail starts where that shot ends)
+                    if (lastAt >= 0 && trail != null) voices.add(new Voice(trail, lastAt + RATE / 5));
                 }
                 java.util.Arrays.fill(mix, 0f);
                 for (int v = voices.size() - 1; v >= 0; v--) {
