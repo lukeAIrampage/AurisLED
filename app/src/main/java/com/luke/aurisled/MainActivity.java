@@ -71,6 +71,14 @@ public class MainActivity extends Activity implements BleLed.Listener {
             z.color = prefs.getInt("c_" + z.code, 0xFFFFFF);
             z.brightness = prefs.getInt("b_" + z.code, 100);
         }
+        // IMPERIAL TIE always starts with every zone pure red at full brightness
+        int bg0 = prefs.getInt("bg", 0);
+        if (bg0 == Backdrop.IMPERIAL || bg0 == 1 || bg0 == 3) {
+            for (Zone z : zones) {
+                z.color = 0xFF0000;
+                z.brightness = 100;
+            }
+        }
         loadFavorites();
         Anim.on = prefs.getBoolean("uianim", true);
         selected = prefs.getInt("selected", -1);
@@ -425,8 +433,9 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     SharedPreferences.Editor ed = prefs.edit();
                     for (Zone z : zones) {
                         z.color = 0xFF0000;
+                        z.brightness = 100;
                         engine.setTarget(z);
-                        ed.putInt("c_" + z.code, z.color);
+                        ed.putInt("c_" + z.code, z.color).putInt("b_" + z.code, 100);
                     }
                     ed.apply();
                     wheel.setColor(0xFF0000);
