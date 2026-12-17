@@ -139,6 +139,12 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     blackout.animate().alpha(0f).setStartDelay(0).setDuration(700).setInterpolator(SETTLE)
                             .withEndAction(() -> blackout.setVisibility(View.GONE)).start();
                 }, 250);
+            } else if (backdrop.mode() == Backdrop.AURIS) {
+                // AURIS has its own top-down car: no Auris film handing a car over, it just comes up out of black
+                blackout.setVisibility(View.VISIBLE);
+                blackout.setAlpha(1f);
+                root.postDelayed(() -> blackout.animate().alpha(0f).setStartDelay(0).setDuration(700).setInterpolator(SETTLE)
+                        .withEndAction(() -> blackout.setVisibility(View.GONE)).start(), 250);
             } else {
                 intro = new Intro(this, root, carView, uiParts());
                 intro.start();
