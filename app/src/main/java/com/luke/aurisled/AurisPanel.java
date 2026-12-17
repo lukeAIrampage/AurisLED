@@ -474,10 +474,12 @@ final class AurisPanel extends View {
             invalidate();
         }
     };
-    private final Runnable egg = () -> {
+    private final Runnable egg = this::eggNow;
+
+    private void eggNow() {
         touch = T_NONE;
         host.onEgg();
-    };
+    }
     private final Runnable rep = new Runnable() {
         @Override
         public void run() {
