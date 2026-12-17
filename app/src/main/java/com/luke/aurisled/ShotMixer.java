@@ -47,6 +47,7 @@ final class ShotMixer {
     private boolean held, releaseReq;
     private short[] trail;
     private long lastAt = -1;   // start sample of the last shot fired
+    private float lim = 1f;
     private long t0;
     private int n;
     // brightness sub tone: a quiet low hum whose pitch follows the gauge level
@@ -58,13 +59,25 @@ final class ShotMixer {
         snd[SHOT_A] = pcm(c, "imp_shot_a");
         snd[SHOT_B] = pcm(c, "imp_shot_b");
         snd[TAIL] = pcm(c, "imp_shot_tail");
-        // the trail half only: shot_tail opens with the shot itself (0.2 s), which the last held shot already played
+        // every held shot = the shot + a quieter copy (35 %) of the echo, so the echoes overlap into one continuous roll;
+        // on release the last shot gets the rest of its echo (65 %), so a burst ends exactly like one full shot
         int cut = Math.min(snd[TAIL].length, RATE / 5);
-        trail = java.util.Arrays.copyOfRange(snd[TAIL], cut, snd[TAIL].length);
+        short[] tr = java.util.Arrays.copyOfRange(snd[TAIL], cut, snd[TAIL].length);
+        snd[SHOT_A] = withEcho(snd[SHOT_A], tr, 0.35f);
+        snd[SHOT_B] = withEcho(snd[SHOT_B], tr, 0.35f);
+        trail = new short[tr.length];
+        for (int i = 0; i < tr.length; i++) trail[i] = (short) (tr[i] * 0.65f);
         for (int i = 0; i < 3; i++) {
             snd[FLIP + i] = pcm(c, "imp_flip" + i);
             snd[BTN + i] = pcm(c, "imp_btn_press" + i);
         }
+    }
+
+    private static short[] withEcho(short[] shot, short[] echo, float g) {
+        short[] o = new short[shot.length + echo.length];
+        System.arraycopy(shot, 0, o, 0, shot.length);
+        for (int i = 0; i < echo.length; i++) o[shot.length + i] = (short) (echo[i] * g);
+        return o;
     }
 
     private static short[] pcm(Context c, String name) {
@@ -263,8 +276,12 @@ final class ShotMixer {
                     mix[i] += toneG * (float) (Math.sin(ph1) + 0.22 * Math.sin(ph2));
                 }
             }
+            float pk = 0;   // limiter: a long burst piles echoes up; pull the level down fast, let it back up slowly
+            for (int i = 0; i < CHUNK; i++) pk = Math.max(pk, Math.abs(mix[i]));
+            float tgt = pk > 0.85f ? 0.85f / pk : 1f;
+            lim = tgt < lim ? tgt : lim + (tgt - lim) * 0.05f;
             for (int i = 0; i < CHUNK; i++) {
-                float x = mix[i];
+                float x = mix[i] * lim;
                 if (x > 0.9f) x = 0.9f + (float) Math.tanh((x - 0.9f) * 4) * 0.1f;     // soft ceiling, no harsh clipping
                 else if (x < -0.9f) x = -0.9f - (float) Math.tanh((-x - 0.9f) * 4) * 0.1f;
                 out[i] = (short) (x * 32767);
