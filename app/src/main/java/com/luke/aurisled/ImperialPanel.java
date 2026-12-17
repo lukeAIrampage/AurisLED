@@ -812,19 +812,16 @@ final class ImperialPanel extends View {
         float[] rp = ringPos();
         long tn = SystemClock.uptimeMillis() - t0;
         if (rp != null) {
+            // a ghost only where the dot really was: no filling in between, so a jump leaves no streak
             float[] l = trail.isEmpty() ? null : trail.get(trail.size() - 1);
-            if (l == null) trail.add(new float[]{rp[0], rp[1], tn});
-            else {
-                float dd = (float) Math.hypot(rp[0] - l[0], rp[1] - l[1]);
-                int n = (int) (dd / 8);
-                for (int k = 1; k <= n; k++) trail.add(new float[]{l[0] + (rp[0] - l[0]) * k / n, l[1] + (rp[1] - l[1]) * k / n, tn});
-            }
+            if (l == null || Math.hypot(rp[0] - l[0], rp[1] - l[1]) >= 2) trail.add(new float[]{rp[0], rp[1], tn});
+            else l[2] = tn;
         }
         while (trail.size() > 1 && tn - trail.get(0)[2] > TLIFE) trail.remove(0);
         if (rp != null) {
             c.save();
             c.translate(rp[0], rp[1]);
-            c.drawCircle(0, 0, 16, haloP);
+            c.drawCircle(0, 0, 24, haloP);
             c.restore();
         }
         for (int k = 0; k < trail.size() - 1; k++) {
@@ -889,8 +886,8 @@ final class ImperialPanel extends View {
     private final Paint haloP = new Paint(Paint.ANTI_ALIAS_FLAG), glowP = new Paint(Paint.ANTI_ALIAS_FLAG), cellP = new Paint();
 
     {
-        haloP.setShader(new RadialGradient(0, 0, 16, 0x80000000, 0x00000000, Shader.TileMode.CLAMP));
-        glowP.setShader(new RadialGradient(0, 0, 20, new int[]{0x66C8E6FF, 0x1FC8E6FF, 0x00C8E6FF}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
+        haloP.setShader(new RadialGradient(0, 0, 24, 0x80000000, 0x00000000, Shader.TileMode.CLAMP));
+        glowP.setShader(new RadialGradient(0, 0, 30, new int[]{0x66C8E6FF, 0x1FC8E6FF, 0x00C8E6FF}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
         glowP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         cellP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
     }
@@ -902,11 +899,11 @@ final class ImperialPanel extends View {
         c.translate(gx, gy);
         c.scale(sc, sc);
         glowP.setAlpha(Math.round(255 * Math.min(1, a)));
-        c.drawCircle(0, 0, 20, glowP);
+        c.drawCircle(0, 0, 30, glowP);
         c.restore();
-        for (int j = -5; j <= 5; j++)
-            for (int i = -5; i <= 5; i++) {
-                float d = (float) Math.hypot(i, j) * 3, q = d / (7.8f * sc), in = (float) Math.exp(-(q * q * q * q)) * a;
+        for (int j = -6; j <= 6; j++)
+            for (int i = -6; i <= 6; i++) {
+                float d = (float) Math.hypot(i, j) * 3, q = d / (11.5f * sc), in = (float) Math.exp(-(q * q * q * q)) * a;
                 if (in < .04f) continue;
                 cellP.setColor(0xF2FAFF | Math.round(255 * Math.min(1, in)) << 24);
                 c.drawRect(gx + i * 3 - 1.2f, gy + j * 3 - .9f, gx + i * 3 + 1.2f, gy + j * 3 + .9f, cellP);
