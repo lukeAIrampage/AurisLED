@@ -1136,16 +1136,15 @@ final class ImperialPanel extends View {
     private static final long LIVE_DELAY = 1600;   // black fades away (~0.7 s), then about a second of a dead panel
     private long liveT = -1;                       // when the panel goes online (-1: it is online)
 
-    /** 0..1 how far the launch has got for a part that switches on at 'at' ms (stepped, CRT-like power-on). */
+    /** 0..1 how far the launch has got for a part that switches on at 'at' ms: one soft flicker, then a smooth warm-up. */
     private float onK(long now, long at) {
         if (liveT < 0) return 1;
         long d = now - liveT - at;
         if (d < 0) return 0;
-        long[] st = {0, 50, 110, 160, 230};
-        float[] v = {.5f, .1f, .8f, .35f, 1};
-        float a = 0;
-        for (int i = 0; i < st.length; i++) if (d >= st[i]) a = v[i];
-        return a;
+        if (d < 60) return .4f;                  // one soft flicker...
+        if (d < 120) return .08f;
+        float k = Math.min(1, (d - 120) / 300f);  // ...then it warms up smoothly
+        return .08f + .92f * k * k * (3 - 2 * k);
     }
 
     private boolean live(long now) {
