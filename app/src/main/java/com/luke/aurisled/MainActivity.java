@@ -87,6 +87,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         ble = new BleLed(this, this);
         engine = new LightEngine(ble);
         for (Zone z : zones) engine.init(z);
+        if (bg0 == Backdrop.IMPERIAL || bg0 == 1 || bg0 == 3) engine.resendAll();   // make sure the red actually goes out once connected
         // CARBON (and the hidden SKÓRA) are retired: IMPERIAL TIE takes their place
         int bg0 = prefs.getInt("bg", Backdrop.REGULAR);
         if (bg0 == Backdrop.CARBON || bg0 == Backdrop.LEATHER) prefs.edit().putInt("bg", Backdrop.IMPERIAL).apply();
