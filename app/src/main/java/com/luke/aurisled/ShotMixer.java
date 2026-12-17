@@ -59,24 +59,25 @@ final class ShotMixer {
         snd[SHOT_A] = pcm(c, "imp_shot_a");
         snd[SHOT_B] = pcm(c, "imp_shot_b");
         snd[TAIL] = pcm(c, "imp_shot_tail");
-        // every held shot = the shot + a quieter copy (35 %) of the echo, so the echoes overlap into one continuous roll;
-        // on release the last shot gets the rest of its echo (65 %), so a burst ends exactly like one full shot
-        int cut = Math.min(snd[TAIL].length, RATE / 5);
-        short[] tr = java.util.Arrays.copyOfRange(snd[TAIL], cut, snd[TAIL].length);
-        snd[SHOT_A] = withEcho(snd[SHOT_A], tr, 0.35f);
-        snd[SHOT_B] = withEcho(snd[SHOT_B], tr, 0.35f);
-        trail = new short[tr.length];
-        for (int i = 0; i < tr.length; i++) trail[i] = (short) (tr[i] * 0.65f);
+        // every held shot = the dry shot + 35 % of a smooth reverb wash (imp_shot_rev: one shot's room, no repeated hits),
+        // so a burst rolls without chopped ends; on release the last shot gets the other 65 %: it rings out, no extra "shot"
+        short[] rev = pcm(c, "imp_shot_rev");
+        snd[SHOT_A] = withRev(snd[SHOT_A], rev, 0.35f);
+        snd[SHOT_B] = withRev(snd[SHOT_B], rev, 0.35f);
+        trail = new short[rev.length];
+        for (int i = 0; i < rev.length; i++) trail[i] = (short) (rev[i] * 0.65f);
         for (int i = 0; i < 3; i++) {
             snd[FLIP + i] = pcm(c, "imp_flip" + i);
             snd[BTN + i] = pcm(c, "imp_btn_press" + i);
         }
     }
 
-    private static short[] withEcho(short[] shot, short[] echo, float g) {
-        short[] o = new short[shot.length + echo.length];
-        System.arraycopy(shot, 0, o, 0, shot.length);
-        for (int i = 0; i < echo.length; i++) o[shot.length + i] = (short) (echo[i] * g);
+    private static short[] withRev(short[] dry, short[] rev, float g) {
+        short[] o = new short[Math.max(dry.length, rev.length)];
+        for (int i = 0; i < o.length; i++) {
+            float x = (i < dry.length ? dry[i] : 0) + (i < rev.length ? rev[i] * g : 0);
+            o[i] = (short) Math.max(-32768, Math.min(32767, x));
+        }
         return o;
     }
 
@@ -181,7 +182,7 @@ final class ShotMixer {
     void toneOn(int level) {
         toneHzT = hz(level);
         if (toneG < 0.001f) toneHz = toneHzT;
-        toneGT = 0.16f;
+        toneGT = 0.096f;   // 40 % quieter
     }
 
     void toneSet(int level) {
@@ -250,7 +251,7 @@ final class ShotMixer {
                         n++;
                     }
                     // no extra shot on release: the last shot just rings on (trail starts where that shot ends)
-                    if (lastAt >= 0 && trail != null) voices.add(new Voice(trail, lastAt + RATE / 5));
+                    if (lastAt >= 0 && trail != null) voices.add(new Voice(trail, lastAt));   // the reverb runs from the shot's start
                 }
                 java.util.Arrays.fill(mix, 0f);
                 for (int v = voices.size() - 1; v >= 0; v--) {
