@@ -50,6 +50,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private Intro intro;
     private AurisPanel auris;     // AURIS skin: Bobas' own dashboard over everything
     private ImperialPanel imp;    // IMPERIAL TIE skin: the cockpit panel over everything
+    private View blackout;        // IMPERIAL TIE always arrives out of black
     private Skin.Glass glass;     // CARBON: glass over the round car screen
     private boolean idle;         // intro over: skins put their finishing touches on
     private static boolean introPlayed = false; // once per app start (cold start)
@@ -94,6 +95,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (bg0 == Backdrop.CARBON || bg0 == Backdrop.LEATHER) prefs.edit().putInt("bg", Backdrop.IMPERIAL).apply();
         Skin.carbon = Backdrop.carbonLook(prefs.getInt("bg", Backdrop.REGULAR));
         buildUi();
+        blackout = new View(this);
+        blackout.setBackgroundColor(0xFF000000);
+        blackout.setClickable(false);
+        blackout.setVisibility(View.GONE);
+        root.addView(blackout, new FrameLayout.LayoutParams(MATCH, MATCH));
         // the easter egg sits on top of everything
         egg = new EggView(this, new EggView.Host() {
             private int lastDoors = -1;
@@ -129,7 +135,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (!introPlayed) {
             introPlayed = true;
             if (backdrop.mode() == Backdrop.IMPERIAL) {
-                if (imp != null) imp.boot();   // the Auris film belongs to the Auris skin; IMPERIAL TIE powers up on its own
+                // the Auris film belongs to the Auris skin; IMPERIAL TIE comes up out of black and powers up on its own
+                imp.setVisibility(View.VISIBLE);
+                imp.setAlpha(1f);
+                blackout.setVisibility(View.VISIBLE);
+                blackout.setAlpha(1f);
+                root.postDelayed(() -> {
+                    imp.boot();
+                    blackout.animate().alpha(0f).setStartDelay(0).setDuration(700).setInterpolator(SETTLE)
+                            .withEndAction(() -> blackout.setVisibility(View.GONE)).start();
+                }, 250);
             } else {
                 intro = new Intro(this, root, carView, uiParts());
                 intro.start();
@@ -489,6 +504,22 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     ed.apply();
                     wheel.setColor(0xFF0000);
                     refreshLive();
+                }
+                if (mode == Backdrop.IMPERIAL && backdrop.mode() != Backdrop.IMPERIAL) {
+                    // into IMPERIAL TIE: fade to black, switch, then up out of black
+                    blackout.animate().cancel();
+                    blackout.setAlpha(0f);
+                    blackout.setVisibility(View.VISIBLE);
+                    blackout.animate().alpha(1f).setStartDelay(0).setDuration(350).setInterpolator(SETTLE).withEndAction(() -> {
+                        backdrop.setMode(mode, false);
+                        prefs.edit().putInt("bg", mode).apply();
+                        applySkin(false);
+                        imp.setAlpha(1f);
+                        imp.boot();
+                        blackout.animate().alpha(0f).setStartDelay(150).setDuration(600).setInterpolator(SETTLE)
+                                .withEndAction(() -> blackout.setVisibility(View.GONE)).start();
+                    }).start();
+                    return;
                 }
                 backdrop.setMode(mode, true);
                 prefs.edit().putInt("bg", mode).apply();
