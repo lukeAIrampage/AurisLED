@@ -248,10 +248,8 @@ final class Settings {
         final GradientDrawable[] frames = new GradientDrawable[Backdrop.COUNT];
         final TextView[] names = new TextView[Backdrop.COUNT];
         final int[] sel = {bgMode};
-        for (int i = 0; i < Backdrop.COUNT; i++) {
+        for (int i : Backdrop.MENU) {   // in menu order: MODERN, IMPERIAL TIE, AURIS
             final int m = i;
-            boolean listed = false;
-            for (int k : Backdrop.MENU) if (k == m) listed = true;
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(LinearLayout.VERTICAL);
             col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -272,16 +270,15 @@ final class Settings {
                 }
             });
             box.addView(prev, new FrameLayout.LayoutParams(dp(c, 128), dp(c, 72)));
-            col.addView(box);
+            int bw = dp(c, 128) + 2 * pad, bh = dp(c, 72) + 2 * pad;
+            col.addView(box, new LinearLayout.LayoutParams(bw, bh));   // fixed 16:9 tile, whatever the label's width
             names[i] = label(c, Backdrop.NAMES[i], 12, 0xFFFFFFFF);
             LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             nlp.topMargin = dp(c, 6);
             col.addView(names[i], nlp);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (i > 0) clp.leftMargin = dp(c, 10);
-            if (tiles.getChildCount() > 0) clp.leftMargin = dp(c, 10);
-            else clp.leftMargin = 0;
-            if (listed) tiles.addView(col, clp);
+            clp.leftMargin = tiles.getChildCount() > 0 ? dp(c, 12) : 0;
+            tiles.addView(col, clp);
             col.setOnClickListener(v -> {
                 sel[0] = m;
                 paintTiles(c, frames, names, m);
@@ -381,6 +378,7 @@ final class Settings {
 
     private static void paintTiles(Context c, GradientDrawable[] frames, TextView[] names, int sel) {
         for (int i = 0; i < frames.length; i++) {
+            if (frames[i] == null) continue;   // skins not in the menu
             boolean s = i == sel;
             frames[i].setColor(0);
             frames[i].setStroke(dp(c, s ? 2 : 1), s ? 0xE6FFFFFF : 0x1FFFFFFF);
