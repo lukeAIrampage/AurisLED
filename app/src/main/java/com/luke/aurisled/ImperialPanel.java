@@ -1128,16 +1128,8 @@ final class ImperialPanel extends View {
     }
 
     private final Runnable onlineSound = () -> {
-        int id = getResources().getIdentifier("imp_online", "raw", getContext().getPackageName());   // the power-up sound (to come)
-        if (id == 0) return;
-        try {
-            MediaPlayer mp = MediaPlayer.create(getContext(), id);
-            if (mp != null) {
-                mp.setOnCompletionListener(MediaPlayer::release);
-                mp.start();
-            }
-        } catch (Exception ignored) {
-        }
+        mixer.start();
+        mixer.play(ShotMixer.ONLINE);   // through our own low-latency mixer: starts on the frame the car scope flickers on
     };
 
     /** A scope with its screen off: black up to the bezel, the glass still catching the light. */

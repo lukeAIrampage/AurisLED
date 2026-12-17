@@ -26,7 +26,7 @@ final class ShotMixer {
     private static final int LOOKAHEAD = CHUNK * 3;
     private static final int FLASH = RATE * 110 / 1000;
 
-    static final int SHOT_A = 0, SHOT_B = 1, TAIL = 2, FLIP = 3, BTN = 6, WHINE_DN = 9, WHINE_UP = 10;   // FLIP / BTN: three recorded takes each
+    static final int SHOT_A = 0, SHOT_B = 1, TAIL = 2, FLIP = 3, BTN = 6, WHINE_DN = 9, WHINE_UP = 10, ONLINE = 11;   // FLIP / BTN: three recorded takes each
 
     private static final class Voice {
         final short[] d;
@@ -37,7 +37,7 @@ final class ShotMixer {
         }
     }
 
-    private final short[][] snd = new short[11][];
+    private final short[][] snd = new short[12][];
     private final ArrayList<Voice> voices = new ArrayList<>();
     private final ArrayList<Long> shots = new ArrayList<>();   // start sample of every shot (for the doors)
     private AudioTrack track;
@@ -68,6 +68,7 @@ final class ShotMixer {
         for (int i = 0; i < rev.length; i++) trail[i] = (short) (rev[i] * 0.65f);
         snd[WHINE_DN] = pcm(c, "imp_whine_dn");   // camera-flash whine: falls as the colour wheel fades out
         snd[WHINE_UP] = pcm(c, "imp_whine_up");   // ... and charges up as it comes back
+        snd[ONLINE] = pcm(c, "imp_online");       // TIE launch: the panel coming online (timed to the scopes, bars, diodes)
         for (int i = 0; i < 3; i++) {
             snd[FLIP + i] = pcm(c, "imp_flip" + i);
             snd[BTN + i] = pcm(c, "imp_btn_press" + i);
