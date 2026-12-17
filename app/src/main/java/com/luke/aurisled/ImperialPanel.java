@@ -808,49 +808,30 @@ final class ImperialPanel extends View {
             scan(c, t + 1300);
             c.restore();
         }
-        // ring
+        // pointer: a white CRT phosphor dot that leaves ghost trails (phosphor persistence)
         float[] rp = ringPos();
+        long tn = SystemClock.uptimeMillis() - t0;
         if (rp != null) {
-            // black targeting reticle, drawn "under the glass": the curved lens squeezes it as it nears the edge
-            float[] pc = lensIn(rp[0] - GCX, rp[1] - GCY);
-            float R = 13, g = 3.2f;
-            float[][][] segs = new float[8][][];
-            for (int qd = 0; qd < 4; qd++) {          // round reticle: four arcs on the diagonals (no square corners)
-                float[][] arc = new float[7][];
-                for (int j = 0; j < 7; j++) {
-                    double an = Math.toRadians(45 + 90 * qd - 28 + 56 * j / 6.0);
-                    arc[j] = new float[]{(float) (R * Math.cos(an)), (float) (R * Math.sin(an))};
-                }
-                segs[qd] = arc;
+            float[] l = trail.isEmpty() ? null : trail.get(trail.size() - 1);
+            if (l == null) trail.add(new float[]{rp[0], rp[1], tn});
+            else {
+                float dd = (float) Math.hypot(rp[0] - l[0], rp[1] - l[1]);
+                int n = (int) (dd / 8);
+                for (int k = 1; k <= n; k++) trail.add(new float[]{l[0] + (rp[0] - l[0]) * k / n, l[1] + (rp[1] - l[1]) * k / n, tn});
             }
-            segs[4] = new float[][]{{-g - 5, 0}, {-g, 0}};
-            segs[5] = new float[][]{{g, 0}, {g + 5, 0}};
-            segs[6] = new float[][]{{0, -g - 5}, {0, -g}};
-            segs[7] = new float[][]{{0, g}, {0, g + 5}};
-            path.reset();
-            for (float[][] sg : segs) {
-                boolean first = true;
-                for (int k = 0; k + 1 < sg.length; k++)
-                    for (int q = 0; q <= 8; q++) {
-                        float u = q / 8f;
-                        float[] d = lensOut(pc[0] + sg[k][0] + (sg[k + 1][0] - sg[k][0]) * u, pc[1] + sg[k][1] + (sg[k + 1][1] - sg[k][1]) * u);
-                        if (first) {
-                            path.moveTo(GCX + d[0], GCY + d[1]);
-                            first = false;
-                        } else path.lineTo(GCX + d[0], GCY + d[1]);
-                    }
-            }
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(4.4f);
-            p.setColor(0x6BFFFFFF);
-            c.drawPath(path, p);
-            p.setStrokeWidth(2.1f);
-            p.setColor(0xFF000000);
-            c.drawPath(path, p);
-            p.setStyle(Paint.Style.FILL);
-            float[] cd = lensOut(pc[0], pc[1]);
-            c.drawCircle(GCX + cd[0], GCY + cd[1], 1.5f, p);
         }
+        while (trail.size() > 1 && tn - trail.get(0)[2] > TLIFE) trail.remove(0);
+        if (rp != null) {
+            c.save();
+            c.translate(rp[0], rp[1]);
+            c.drawCircle(0, 0, 16, haloP);
+            c.restore();
+        }
+        for (int k = 0; k < trail.size() - 1; k++) {
+            float u = 1 - (tn - trail.get(k)[2]) / (float) TLIFE;
+            if (u > 0) phos(c, trail.get(k)[0], trail.get(k)[1], (float) Math.pow(u, 1.5) * .6f, .7f + .25f * u);
+        }
+        if (rp != null) phos(c, rp[0], rp[1], 1, 1);
         if (noneA > 0) {
             p.setColor(0x9E000000);
             p.setAlpha(Math.round(0x9E * noneA));
@@ -902,6 +883,35 @@ final class ImperialPanel extends View {
     }
 
     // ------------------------------------------------------------------ colour scope helpers
+
+    private static final long TLIFE = 650;
+    private final java.util.ArrayList<float[]> trail = new java.util.ArrayList<>();
+    private final Paint haloP = new Paint(Paint.ANTI_ALIAS_FLAG), glowP = new Paint(Paint.ANTI_ALIAS_FLAG), cellP = new Paint();
+
+    {
+        haloP.setShader(new RadialGradient(0, 0, 16, 0x80000000, 0x00000000, Shader.TileMode.CLAMP));
+        glowP.setShader(new RadialGradient(0, 0, 20, new int[]{0x66C8E6FF, 0x1FC8E6FF, 0x00C8E6FF}, new float[]{0, .45f, 1}, Shader.TileMode.CLAMP));
+        glowP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+        cellP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+    }
+
+    /** One phosphor dot: cells on the wheel's own CRT grid (3 px pitch, cell centres at 3n+1.5) plus a soft glow. */
+    private void phos(Canvas c, float x, float y, float a, float sc) {
+        float gx = Math.round((x - 1.5f) / 3) * 3 + 1.5f, gy = Math.round((y - 1.5f) / 3) * 3 + 1.5f;
+        c.save();
+        c.translate(gx, gy);
+        c.scale(sc, sc);
+        glowP.setAlpha(Math.round(255 * Math.min(1, a)));
+        c.drawCircle(0, 0, 20, glowP);
+        c.restore();
+        for (int j = -5; j <= 5; j++)
+            for (int i = -5; i <= 5; i++) {
+                float d = (float) Math.hypot(i, j) * 3, q = d / (7.8f * sc), in = (float) Math.exp(-(q * q * q * q)) * a;
+                if (in < .04f) continue;
+                cellP.setColor(0xF2FAFF | Math.round(255 * Math.min(1, in)) << 24);
+                c.drawRect(gx + i * 3 - 1.2f, gy + j * 3 - .9f, gx + i * 3 + 1.2f, gy + j * 3 + .9f, cellP);
+            }
+    }
 
     private int pick(float x, float y) {
         float sx = x * 113 / 452f - 56.5f, sy = y * 113 / 452f - 56.5f, r = (float) Math.hypot(sx, sy), f = r > 43 ? 43 / r : 1;
