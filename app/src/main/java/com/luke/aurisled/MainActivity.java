@@ -469,6 +469,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         root.addView(imp, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         setContentView(root);
+        immersive();
         onStatus(BleLed.OFF, "Uruchamiam…");
     }
 
@@ -526,6 +527,20 @@ public class MainActivity extends Activity implements BleLed.Listener {
         int v = 255 * k / 100;
         ble.send("doors", Led.color((v << 16) | (v << 8) | v, Zone.DOORS));
     };
+
+    /** Full screen: the radio's status bar and navigation buttons go away (swipe from the edge brings them back for a moment). */
+    @SuppressWarnings("deprecation")
+    private void immersive() {
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) immersive();
+    }
 
     /** The dash colour as sent to the LEDs (scaled by its brightness): the doors follow the dash. */
     private int dashRgb() {

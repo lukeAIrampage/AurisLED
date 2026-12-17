@@ -364,9 +364,8 @@ final class ImperialPanel extends View {
             fireA[i] += (tg - fireA[i]) * 0.5f;
         }
 
-        // the photograph fills the whole view, the stage sits on it
-        float k = Math.max(getWidth() / 1280f, getHeight() / 720f);
-        blit(c, base, (getWidth() - 1280 * k) / 2, (getHeight() - 720 * k) / 2, 1280 * k, 720 * k, img);
+        // anything outside the 1280x720 stage stays plain black (no second, enlarged copy of the panel peeking out at the edges)
+        c.drawColor(0xFF000000);
         c.save();
         c.translate(ox, oy);
         c.scale(s, s);
