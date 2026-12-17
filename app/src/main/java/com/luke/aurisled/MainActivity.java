@@ -407,7 +407,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
             @Override
             public void onEgg() {
-                if (egg != null) egg.play();
+                if (egg != null) {
+                    egg.bringToFront();   // over everything, whatever was added or raised since
+                    egg.play();
+                }
             }
         });
         auris.setAlpha(0f);
@@ -459,7 +462,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
             @Override
             public void onEgg() {
-                if (egg != null) egg.play();
+                if (egg != null) {
+                    egg.bringToFront();   // over everything, whatever was added or raised since
+                    egg.play();
+                }
             }
 
             @Override

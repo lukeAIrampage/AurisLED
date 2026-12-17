@@ -318,6 +318,26 @@ final class ImperialPanel extends View {
         if (tv == null && getParent() instanceof ViewGroup) {
             tv = new TextureView(getContext());
             ((ViewGroup) getParent()).addView(tv, 0, new FrameLayout.LayoutParams(480, 480));
+            tv.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+                @Override
+                public void onSurfaceTextureAvailable(android.graphics.SurfaceTexture st, int w, int hh) {
+                    h.postDelayed(ImperialPanel.this::empPrep, 1500);
+                }
+
+                @Override
+                public void onSurfaceTextureSizeChanged(android.graphics.SurfaceTexture st, int w, int hh) {
+                }
+
+                @Override
+                public boolean onSurfaceTextureDestroyed(android.graphics.SurfaceTexture st) {
+                    releaseEmp();
+                    return true;
+                }
+
+                @Override
+                public void onSurfaceTextureUpdated(android.graphics.SurfaceTexture st) {
+                }
+            });
         }
         h.removeCallbacks(frame);
         h.post(frame);
@@ -1065,7 +1085,10 @@ final class ImperialPanel extends View {
 
     private void stopAct(int i) {
         h.removeCallbacks(actEnd[i]);
-        if (i == 2) empStop();
+        if (i == 2) {
+            empPending = false;
+            empStop();
+        }
         if (i == 1 && loopTrack != null) {
             try {
                 loopTrack.stop();
@@ -1147,11 +1170,15 @@ final class ImperialPanel extends View {
         if (glassB != null) blit(c, glassB, cx - GR, cy - GR, 2 * GR, 2 * GR, add);
     }
 
-    private boolean empStart() {
+    // The Emperor's video is decoded ahead of time in the background, so pressing the red button never waits on it
+    // (a blocking prepare() here froze the panel for a moment with the button lit).
+    private boolean empReady, empPending, empPreparing;
+
+    private void empPrep() {
+        if (emp != null || empPreparing) return;
         int id = getResources().getIdentifier("imp_holo_emperor", "raw", getContext().getPackageName());
-        if (id == 0 || tv == null || tv.getSurfaceTexture() == null) return false;
+        if (id == 0 || tv == null || tv.getSurfaceTexture() == null) return;
         try {
-            releaseEmp();
             emp = new MediaPlayer();
             android.content.res.AssetFileDescriptor afd = getResources().openRawResourceFd(id);
             emp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
@@ -1161,11 +1188,49 @@ final class ImperialPanel extends View {
             emp.setOnCompletionListener(mp -> {
                 if (act[2]) stopAct(2);
             });
-            emp.prepare();
+            final MediaPlayer mine = emp;
+            emp.setOnPreparedListener(mp -> {
+                if (emp != mine) return;
+                empPreparing = false;
+                empReady = true;
+                if (empPending) {
+                    empPending = false;
+                    if (act[2]) empGo();
+                }
+            });
+            emp.setOnErrorListener((mp, what, extra) -> {
+                releaseEmp();
+                return true;
+            });
+            empPreparing = true;
+            empReady = false;
+            emp.prepareAsync();
+        } catch (Exception e) {
+            releaseEmp();
+        }
+    }
+
+    private boolean empStart() {
+        if (tv == null || tv.getSurfaceTexture() == null) return false;
+        if (empReady) empGo();
+        else {
+            empPending = true;
+            empPrep();
+            if (emp == null) {
+                empPending = false;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void empGo() {
+        try {
+            emp.seekTo(0);
             emp.start();                        // runs silent and hidden while the wheel fades out, then shows up
         } catch (Exception e) {
             releaseEmp();
-            return false;
+            return;
         }
         long now = SystemClock.uptimeMillis();
         empT0 = now;
@@ -1176,7 +1241,7 @@ final class ImperialPanel extends View {
         wheelOff = true;
         mixer.play(ShotMixer.WHINE_DN);
         host.onTransmission(true);
-        return true;
+        invalidate();
     }
 
     private void empStop() {
@@ -1193,6 +1258,7 @@ final class ImperialPanel extends View {
 
     private void empFinishNow() {
         releaseEmp();
+        h.postDelayed(this::empPrep, 600);
         vidA = 0;
         empStopT = 0;
         wheelOff = false;                               // the wheel comes back
@@ -1204,6 +1270,8 @@ final class ImperialPanel extends View {
     private float curVol;
 
     private void releaseEmp() {
+        empReady = false;
+        empPreparing = false;
         if (emp != null) {
             try {
                 emp.stop();

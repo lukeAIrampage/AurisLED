@@ -122,7 +122,9 @@ final class EggView extends View {
         t0 = 0;
         tOut = 0;
         tAbort = 0;
+        lastDraw = 0;
         setVisibility(VISIBLE);
+        bringToFront();
         h.removeCallbacks(frame);
         h.post(frame);
     }
@@ -164,10 +166,20 @@ final class EggView extends View {
         stopAudio();
     }
 
+    private long lastDraw;
+
     private final Runnable frame = new Runnable() {
         @Override
         public void run() {
             if (!running) return;
+            long now = SystemClock.uptimeMillis();
+            // safety net: if it is not being drawn (covered / not laid out), or overran, or an abort stalled, end it
+            // instead of keeping the app locked behind an invisible view
+            if ((lastDraw != 0 && now - lastDraw > 1500) || (lastDraw == 0 && now - tBlack > 1500)
+                    || now - tBlack > END + BLACK + 3000 || (tAbort != 0 && now - tAbort > 2500)) {
+                finish();
+                return;
+            }
             invalidate();
             h.postDelayed(this, 16);
         }
@@ -204,6 +216,7 @@ final class EggView extends View {
     @Override
     protected void onDraw(Canvas c) {
         long now = SystemClock.uptimeMillis();
+        lastDraw = now;
         // black in front of the panel, the console over it
         float blk, eggA = 0;
         if (t0 == 0) {
