@@ -41,7 +41,7 @@ final class EggView extends View {
 
     // timeline (ms)
     private static final int LOCK0 = 5200, FIRE0 = 6100, BOOM0 = 8266, BOOM1 = 8436, EMPTY0 = 8436, EMPTY1 = 11436, END = 12436;
-    private static final int RED = 0xFF1A10, GREEN = 0x35FF4A, PALE = 0x8CC8FF;
+    private static final int RED = 0xFF1A10, PALE = 0x8CC8FF;
     private static final long BLACK = 420;   // the panel fades to black before the egg comes in
 
     private final Host host;
@@ -251,12 +251,9 @@ final class EggView extends View {
         dash = RED;
         if (t >= LOCK0 && t < BOOM0) dash = mix(RED, PALE, (t - LOCK0) / 90f);
         else if (t >= BOOM0 && t < BOOM0 + 150) dash = mix(PALE, RED, (t - BOOM0) / 150f);
-        float g = 0;
-        for (int s0 : shots) {
-            int dt = t - s0;
-            if (dt >= 0 && dt < 130) g = Math.max(g, dt < 25 ? 1 : (float) Math.exp(-(dt - 25) / 30.0));
-        }
-        doors = g > .02f ? mix(dash, GREEN, g * 1.4f) : -1;   // DESKA + DRZWI: green on every shot
+        boolean shot = false;
+        for (int s0 : shots) if (t >= s0 && t - s0 < 110) shot = true;
+        doors = shot ? 0x00FF00 : -1;   // DESKA + DRZWI: the blaster's flash, pure green for 110 ms
         host.onEggLeds(dash, feet, doors);
     }
 
