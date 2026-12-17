@@ -1081,7 +1081,9 @@ final class ImperialPanel extends View {
         h.postDelayed(empFinish, running ? 450 : 0);   // a cut-off message fades out first (picture and sound)
     }
 
-    private final Runnable empFinish = () -> {
+    private final Runnable empFinish = this::empFinishNow;
+
+    private void empFinishNow() {
         releaseEmp();
         vidA = 0;
         empStopT = 0;
@@ -1089,7 +1091,7 @@ final class ImperialPanel extends View {
         mixer.play(ShotMixer.WHINE_UP);
         host.onTransmission(false);
         invalidate();
-    };
+    }
 
     private float curVol;
 
