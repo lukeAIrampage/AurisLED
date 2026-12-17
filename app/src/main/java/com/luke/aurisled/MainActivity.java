@@ -34,6 +34,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private SharedPreferences prefs;
     private BleLed ble;
     private LightEngine engine;
+    private EggView egg;
     private Backdrop backdrop;
     private CarView carView;
     private ZoneCards cards;
@@ -93,6 +94,29 @@ public class MainActivity extends Activity implements BleLed.Listener {
         if (bg0 == Backdrop.CARBON || bg0 == Backdrop.LEATHER) prefs.edit().putInt("bg", Backdrop.IMPERIAL).apply();
         Skin.carbon = Backdrop.carbonLook(prefs.getInt("bg", Backdrop.REGULAR));
         buildUi();
+        // the easter egg sits on top of everything
+        egg = new EggView(this, new EggView.Host() {
+            private int lastDoors = -1;
+
+            @Override
+            public void onEggLeds(int dash, int feet, int doors) {
+                engine.setTargetRgb(Zone.byCode(zones, Zone.DASH), dash);
+                engine.setTargetRgb(Zone.byCode(zones, Zone.FEET), feet);
+                int d = engine.powered(Zone.DASH) ? doors : 0;
+                if (d != lastDoors) {
+                    lastDoors = d;
+                    ble.send("doors", Led.color(d, Zone.DOORS));
+                }
+            }
+
+            @Override
+            public void onEggEnd() {
+                lastDoors = -1;
+                for (Zone z : zones) engine.setTarget(z);
+                ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
+            }
+        });
+        root.addView(egg, new FrameLayout.LayoutParams(MATCH, MATCH));
         refreshAll();
 
         // lock the car to the same size it has in the intro video's last frame
@@ -411,6 +435,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 // FIRE: the doors (their own channel) flash pure green, then go back to the dash colour
                 if (green) ble.send("doors", Led.color(0x00FF00, Zone.DOORS));
                 else ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
+            }
+
+            @Override
+            public void onEgg() {
+                if (egg != null) egg.play();
             }
 
             @Override
@@ -919,6 +948,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             intro = null;
         }
         if (imp != null) imp.audio(false);
+        if (egg != null && egg.running()) egg.abort();
         // Let go of the lights so the phone app can still connect when we're not on screen.
         engine.stop();
         ble.stop();

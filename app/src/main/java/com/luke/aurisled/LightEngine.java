@@ -74,6 +74,14 @@ final class LightEngine {
         start();
     }
 
+    /** Ease a zone to an exact colour at full level (the easter egg's LED show). */
+    void setTargetRgb(Zone z, int rgb) {
+        Zone t = new Zone(z.name, z.code);
+        t.color = rgb;
+        t.brightness = 100;
+        setTarget(t);
+    }
+
     /** Ease a zone to a colour without changing the zone itself (effects: the Emperor's transmission). */
     void setTargetColor(Zone z, int rgb) {
         Zone t = new Zone(z.name, z.code);

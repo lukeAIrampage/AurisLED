@@ -56,7 +56,8 @@ final class ImperialPanel extends View {
         void onGear();
         void onDoors(boolean green);
         void onPower(int index, boolean on);   // flip switch: zone 0 = DESKA (with the doors), 1 = NOGI
-        void onTransmission(boolean on);       // red button: dash, then doors go white, feet red; off = your colours back
+        void onTransmission(boolean on);
+        void onEgg();       // red button: dash, then doors go white, feet red; off = your colours back
     }
 
     // ---- layout (design px; the radio gives the app the full 1280x720, its top bar is hidden)
@@ -1231,7 +1232,11 @@ final class ImperialPanel extends View {
                 tDownT = SystemClock.uptimeMillis();
                 tX0 = x;
                 tY0d = y;
-                if (x >= 46 && x <= 122 && y >= 38 && y <= 102) tKind = T_LOGO;
+                if (x >= 46 && x <= 122 && y >= 38 && y <= 102) {
+                    tKind = T_LOGO;
+                    h.removeCallbacks(eggHold);
+                    h.postDelayed(eggHold, 2000);   // hold the Empire emblem 2 s = the easter egg
+                }
                 else if (holoIn != 0 && holoOut == 0) holoOut = SystemClock.uptimeMillis();
                 if (x >= 963 && x <= 1039 && y >= 24 && y <= 100) tKind = T_GEAR;
                 for (int i = 0; i < 2; i++)
@@ -1278,6 +1283,7 @@ final class ImperialPanel extends View {
                 return true;
             }
             case MotionEvent.ACTION_MOVE:
+                if (tKind == T_LOGO && Math.hypot(x - tX0, y - tY0d) > 10) h.removeCallbacks(eggHold);
                 if (tKind == T_SW && !tDone) {
                     float dy = y - tY0;
                     if (dy < -22 && !swUp[tIdx]) flip(tIdx, true);
@@ -1291,6 +1297,7 @@ final class ImperialPanel extends View {
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL: {
                 boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
+                h.removeCallbacks(eggHold);
                 if (tKind == T_FIRE) {
                     firePressed = false;
                     mixer.fireUp();
@@ -1323,6 +1330,16 @@ final class ImperialPanel extends View {
             }
         }
         return true;
+    }
+
+    private final Runnable eggHold = this::eggNow;
+
+    private void eggNow() {
+        tKind = T_NONE;
+        holoIn = 0;
+        holoOut = 0;
+        stopAllButtons();   // the egg takes over: all sound buttons off
+        host.onEgg();
     }
 
     private int wheelLevel(float x, float y) {
