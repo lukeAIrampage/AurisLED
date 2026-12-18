@@ -555,9 +555,9 @@ final class ZoneCards extends View {
         if (n == 0) return;
         float W = getWidth() / d, H = getHeight() / d, cw = (W - 2 * M_PAD) / n;
         int onI = cardOf(selected);
-        mName.setTypeface(Fonts.inter(getContext(), 500, 16));
-        mName.setTextSize(16);
-        mName.setLetterSpacing(-.02f);   // Apple's tracking for 16 px
+        mName.setTypeface(Fonts.inter(getContext(), 500, 13));
+        mName.setTextSize(12.5f);
+        mName.setLetterSpacing(-.004f);
         mSmall.setTypeface(Fonts.inter(getContext(), 400, 13));
         mSmall.setTextSize(13);
         mSmall.setLetterSpacing(-.006f);
@@ -577,32 +577,68 @@ final class ZoneCards extends View {
                 c.drawRect(x - .5f, top + 16, x + .5f, bot - 16, mDiv);
             }
             boolean on = i == onI;
-            float a = ca * (on ? .65f + .35f * thumbA : 1f);   // the selected label rises with its thumb
-            // name: line box 18.4 (16 × 1.15) from the card's top padding (8)
-            float lt = top + 8, asc = -fn.ascent, des = fn.descent;
-            mName.setColor(on ? 0xEDFFFFFF : 0x99FFFFFF);
-            mName.setAlpha(Math.round(((on ? .93f : .6f) * 255) * a));
-            c.drawText(name(i), x + 16, lt + (18.4f - (asc + des)) / 2 + asc, mName);
-            // dot + percent: a 13 px line at the bottom padding (8)
-            float st = bot - 8 - 13;
-            float dx = x + 16 + 5, dy = st + 6.5f, r = 5;
             int zi = zoneOf(i), code = zi < 0 ? -1 : zones.get(zi).code;
-            int topC = code == Zone.FEET ? 0x0A0C10 : dash, botC = code == Zone.DASH ? 0x0A0C10 : feet;
-            mDot.setColor(0xFF000000 | topC);
-            mDot.setAlpha(Math.round(255 * ca));
-            c.drawArc(dx - r, dy - r, dx + r, dy + r, 180, 180, true, mDot);
-            mDot.setColor(0xFF000000 | botC);
-            mDot.setAlpha(Math.round(255 * ca));
-            c.drawArc(dx - r, dy - r, dx + r, dy + r, 0, 180, true, mDot);
-            mRing.setAlpha(Math.round(0x40 * ca));
-            c.drawCircle(dx, dy, r - .5f, mRing);
-            String p = pctOf(i);
-            if (!p.isEmpty()) {
-                float sa = -fs.ascent, sd = fs.descent;
-                mSmall.setColor(0xFFFFFFFF);
-                mSmall.setAlpha(Math.round(((on ? .55f : .4f) * 255) * ca));
-                c.drawText(p, x + 32, st + (13 - (sa + sd)) / 2 + sa, mSmall);
-            }
+            float cx = x + cw / 2f;
+            zoneIcon(c, cx, top + 20, ca * (on ? 1f : .78f), code != Zone.FEET, code != Zone.DASH, dash, feet);
+            // the name under the icon (iOS-style tab); the selected one rises with its thumb
+            mName.setTextAlign(Paint.Align.CENTER);
+            mName.setColor(0xFFFFFFFF);
+            mName.setAlpha(Math.round((on ? .95f : .6f) * 255 * ca * (on ? .65f + .35f * thumbA : 1f)));
+            c.drawText(name(i), cx, bot - 9, mName);
+        }
+    }
+
+    private final Paint iStroke = new Paint(Paint.ANTI_ALIAS_FLAG), iFill = new Paint(Paint.ANTI_ALIAS_FLAG), iGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path iPath = new android.graphics.Path();
+
+    /** A small top-down car with that zone's lights lit in its colour (as the big car on the left); the lens refracts it as it sweeps over. */
+    private void zoneIcon(Canvas c, float x, float y, float a, boolean litD, boolean litF, int dashCol, int feetCol) {
+        c.save();
+        c.scale(1.12f, 1.12f, x, y);
+        iStroke.setStyle(Paint.Style.STROKE);
+        iStroke.setStrokeWidth(1.3f);
+        iStroke.setColor(0xFFFFFFFF);
+        iStroke.setAlpha(Math.round(.72f * 255 * a));
+        c.drawRoundRect(x - 7.5f, y - 13, x + 7.5f, y + 13, 5.5f, 5.5f, iStroke);   // body
+        iPath.reset();
+        iPath.moveTo(x - 5.2f, y - 6.2f);
+        iPath.quadTo(x, y - 8.4f, x + 5.2f, y - 6.2f);
+        iStroke.setStrokeWidth(1f);
+        iStroke.setAlpha(Math.round(.45f * 255 * a));
+        c.drawPath(iPath, iStroke);                                                // windscreen
+        // dash + doors
+        for (int pass = 0; pass < 2; pass++) {
+            Paint p = pass == 0 ? iGlow : iFill;
+            setLit(p, litD, dashCol, a, pass == 0);
+            if (p.getAlpha() == 0) continue;
+            c.drawRoundRect(x - 4.8f, y - 5.4f, x + 4.8f, y - 3.2f, 1.1f, 1.1f, p);
+            c.drawRoundRect(x - 6.2f, y - 2.4f, x - 4.6f, y + 6f, .8f, .8f, p);
+            c.drawRoundRect(x + 4.6f, y - 2.4f, x + 6.2f, y + 6f, .8f, .8f, p);
+        }
+        // feet
+        for (int pass = 0; pass < 2; pass++) {
+            Paint p = pass == 0 ? iGlow : iFill;
+            setLit(p, litF, feetCol, a, pass == 0);
+            if (p.getAlpha() == 0) continue;
+            for (float[] o : new float[][]{{-2.4f, -.6f}, {2.4f, -.6f}, {-2.4f, 5.2f}, {2.4f, 5.2f}})
+                c.drawOval(x + o[0] - 1.6f, y + o[1] - 1f, x + o[0] + 1.6f, y + o[1] + 1f, p);
+        }
+        c.restore();
+    }
+
+    private void setLit(Paint p, boolean lit, int col, float a, boolean glow) {
+        if (glow) {
+            p.setMaskFilter(lit ? new android.graphics.BlurMaskFilter(5.6f, android.graphics.BlurMaskFilter.Blur.NORMAL) : null);
+            p.setColor(0xFF000000 | col);
+            p.setAlpha(lit ? Math.round(255 * a) : 0);
+            return;
+        }
+        if (lit) {
+            p.setColor(0xFF000000 | col);
+            p.setAlpha(Math.round(255 * a));
+        } else {
+            p.setColor(0xFFFFFFFF);
+            p.setAlpha(Math.round(.2f * 255 * a));
         }
     }
 
