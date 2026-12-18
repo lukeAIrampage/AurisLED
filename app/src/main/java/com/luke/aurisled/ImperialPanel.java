@@ -69,7 +69,7 @@ final class ImperialPanel extends View {
     private static final float FIRE_X = 19, FIRE_Y = 558, FIRE = 124;
     private static final float BTN_Y = 582, BTN_W = 98, BTN_H = 75;
     private static final float[] BTN_X = {609, 719, 829};
-    private static final String[] SND = {"imp_snd_march", "imp_snd_vader_loop", "imp_snd_sidious"};
+    private static final String[] SND = {"imp_snd_march2", "imp_snd_vader_loop", "imp_snd_sidious"};
 
     private final Host host;
     private final ShotMixer mixer;
@@ -627,8 +627,8 @@ final class ImperialPanel extends View {
         fl = .948f + rnd.nextFloat() * .052f;
         carFl = rnd.nextFloat() * .028f;
         carGrA = (.04f + rnd.nextFloat() * .03f) * .52f;
-        colGrA = (.06f + rnd.nextFloat() * .05f) * .52f;
-        colFl = rnd.nextFloat() * .016f;
+        colGrA = (.06f + rnd.nextFloat() * .05f) * .52f * .5f;   // colour scope CRT 50 % calmer (as the preview)
+        colFl = rnd.nextFloat() * .008f;
         stGrA = .028f + rnd.nextFloat() * .024f;
         stFl = rnd.nextFloat() * .024f;
         gx = -rnd.nextFloat() * 60;
@@ -816,7 +816,7 @@ final class ImperialPanel extends View {
             float k = 1 - noneA;
             grain(c, colGrA * k, cgx, cgy);
             float by = ((t / 22f) % 560f) - 80;
-            scr.setShader(new LinearGradient(0, by, 0, by + 70, new int[]{0x00FFFFFF, 0x09FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
+            scr.setShader(new LinearGradient(0, by, 0, by + 70, new int[]{0x00FFFFFF, 0x05FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
             scr.setAlpha(Math.round(255 * k));
             c.drawRect(0, by, 452, by + 70, scr);
             scr.setShader(null);
