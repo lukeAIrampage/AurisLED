@@ -423,6 +423,8 @@ final class ZoneCards extends View {
     private float thL = -1, thR = -1, thP = 0;
     private boolean thAnim, thDrag;
     private ValueAnimator thVa;
+    private boolean relNext, rel;   // glide after a drag: one smooth slide, the lens just sinks on the way
+    private float thSq;            // slight squeeze while it slides (dp)
 
     private float mPad() {
         return M_PAD * d;
@@ -474,10 +476,14 @@ final class ZoneCards extends View {
         thAnim = true;
         thP = 0;
         thVa = ValueAnimator.ofFloat(0f, 1f);
-        thVa.setDuration(620);
+        rel = relNext;
+        final boolean r0 = rel;
+        thVa.setDuration(r0 ? 440 : 620);
         thVa.setInterpolator(new android.view.animation.LinearInterpolator());
         thVa.addUpdateListener(a -> {
-            float t = (float) a.getAnimatedValue(), tt = Math.min(1f, t / .55f), lead = ez(tt / .88f), trail = ez((tt - .12f) / .88f);   // travel in the first 55 %, lifted; then it settles
+            float t = (float) a.getAnimatedValue(), tt = r0 ? t : Math.min(1f, t / .55f), gap = r0 ? .06f : .12f;   // tap: travel in the first 55 %, lifted, then settle; after a drag: one slide
+            float lead = ez(tt / (1 - gap)), trail = ez((tt - gap) / (1 - gap));
+            thSq = r0 ? 1.2f * (float) Math.sin(Math.PI * t) : 0;
             if (right) {
                 thR = R1 + (R2 - R1) * lead;
                 thL = L1 + (L2 - L1) * trail;
@@ -489,6 +495,7 @@ final class ZoneCards extends View {
             if (t >= 1) {
                 thL = L2;
                 thR = R2;
+                thSq = 0;
                 thAnim = false;
             }
         });
@@ -498,7 +505,7 @@ final class ZoneCards extends View {
     /** The thumb in this view's pixels (left, top, right, bottom), or null outside MODERN. */
     float[] thumbRect() {
         if (!Skin.modern || count() == 0 || thL < 0) return null;
-        return new float[]{thL, mPad(), thR, getHeight() - mPad()};
+        return new float[]{thL, mPad() + thSq * d, thR, getHeight() - mPad() - thSq * d};
     }
 
     /** The thumb comes in with the cards after the film. */
@@ -522,6 +529,7 @@ final class ZoneCards extends View {
     /** How far the lens is lifted during a glide: up fast, up while it travels, then it settles (as iOS). */
     float thumbLift() {
         float p = Math.max(0, Math.min(1, thP));
+        if (rel) return 1 - sst(p);
         if (p < .12f) return sst(p / .12f);
         if (p < .62f) return 1;
         return 1 - sst((p - .62f) / .38f);
@@ -652,6 +660,7 @@ final class ZoneCards extends View {
             case MotionEvent.ACTION_DOWN:
                 downX = e.getX();
                 moved = false;
+                relNext = false;
                 return true;
             case MotionEvent.ACTION_MOVE: {
                 if (!moved && Math.abs(e.getX() - downX) / d < 6) return true;
@@ -675,6 +684,7 @@ final class ZoneCards extends View {
                 moved = false;
                 thDrag = false;
                 if (was) {
+                    relNext = true;
                     float mid = (thL + thR) / 2;
                     int best = 0;
                     float bd = 1e9f;
