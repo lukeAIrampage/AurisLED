@@ -1014,6 +1014,14 @@ final class ImperialPanel extends View {
     // ------------------------------------------------------------------ sound buttons
 
     private void startAct(int i) {
+        if (i == 1 && loopEnding && loopTrack != null) {   // still finishing its breath: it just carries on
+            h.removeCallbacks(loopEnd);
+            loopEnding = false;
+            stopAct(2);
+            act[1] = true;
+            invalidate();
+            return;
+        }
         if (i == 2) {
             stopAct(0);
             stopAct(1);
@@ -1058,7 +1066,7 @@ final class ImperialPanel extends View {
         stopAct(1);
     };
 
-    /** Switched off: the breath it is in (inhale or exhale) finishes, then it stops in the quiet. A press while it finishes stops it at once. */
+    /** Switched off: the breath it is in (inhale or exhale) finishes, then it stops in the quiet. Pressed again while it finishes, it just carries on. */
     private boolean breathOut() {
         if (loopTrack == null || loopPcm == null || loopEnding) return false;
         float L = loopPcm.length / 32000f, p = (BR_OFF + (android.os.SystemClock.uptimeMillis() - loopT0) / 1000f) % L, w = 1e9f;
@@ -1069,6 +1077,8 @@ final class ImperialPanel extends View {
         if (w > 1e8f) return false;
         loopEnding = true;
         h.postDelayed(loopEnd, Math.round(w * 1000));
+        act[1] = false;   // the button goes dark at once; only the breath plays out
+        invalidate();
         return true;
     }
     private short[] loopPcm;
