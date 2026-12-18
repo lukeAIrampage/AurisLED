@@ -27,7 +27,7 @@ import java.util.HashMap;
 
 /**
  * MODERN liquid glass, port of the preview's WebGL layer (same shaders, same passes, same numbers):
- * pass 1 = background picture + zone glow + the glass pieces + the zone labels -> texture (only the parts that changed are repainted),
+ * pass 1 = background picture (Teal silk, still) + zone glow + the glass pieces + the zone labels -> texture (only the parts that changed are repainted),
  * pass 2 = the lifting lens over the zone bar while its thumb travels / is held.
  * The glass geometry is baked into a texture only when a glass piece changes. The views (dots, fill, wheel, icons) ride on top.
  * Units: everything is measured in dp ("CSS px" of the preview); the render buffer is dp × K (K = min(1.5, density)).
@@ -843,8 +843,6 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             warpKey = "";
         }
 
-        private final long T0 = SystemClock.uptimeMillis() - 40000;
-
         private void render(final Frame f) {
             boolean full = f.full;
             if (!baked) {
@@ -926,9 +924,6 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                     GLES20.glUniform4f(p.u("uCar"), f.carU[0], f.carU[1], f.carU[2], f.carU[3]);
                     GLES20.glUniform3fv(p.u("uGa"), 1, f.GA, 0);
                     GLES20.glUniform3fv(p.u("uGb"), 1, f.GB, 0);
-                    GLES20.glUniform1f(p.u("uTime"), (SystemClock.uptimeMillis() - T0) / 1000f);
-                    GLES20.glUniform1f(p.u("uAnim"), 0);   // background motion: off (as in the preview's default)
-                    GLES20.glUniform1f(p.u("uAsp"), PW / (float) PH);
                     GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
                 });
                 if (sc != null) GLES20.glDisable(GLES20.GL_SCISSOR_TEST);
