@@ -617,13 +617,8 @@ final class ZoneCards extends View {
                     c.restore();
                 }
             }
-            if (tinted && code != Zone.DASH && code != Zone.FEET) {
-                mName.setShader(new android.graphics.LinearGradient(cx - 26, 0, cx + 26, 0, dash, feet, android.graphics.Shader.TileMode.CLAMP));
-                mName.setColor(0xFFFFFFFF);
-            } else {
-                mName.setShader(null);
-                mName.setColor(tinted ? (code == Zone.DASH ? dash : feet) : white);
-            }
+            mName.setShader(null);
+            mName.setColor(white);   // labels always white: only the icons take the colour
             mName.setAlpha(Math.round(Color.alpha(mName.getColor()) * a));
             c.drawText(name, cx, cy + 28, mName);
         }
