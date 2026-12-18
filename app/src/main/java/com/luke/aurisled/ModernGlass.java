@@ -39,7 +39,6 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.05f, LENS_THICK = 15, LENS_CA = .05f;
 
     /** Background picture under the glass (an image file, resized for the screen). Teal silk turned 180° = the default. */
-    static final int BG_RES = R.drawable.mbg_teal_r1b;
 
     // ---------------------------------------------------------------- what the glass sits on (set by the activity)
     private View host;            // the whole app (the glass covers it 1:1)
@@ -83,6 +82,19 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
     }
 
     /** Something under the glass changed (labels, selection, layout): look again for a while. */
+    /** The background's breath: still, except for ~1.8 s after a zone / colour / brightness change (then the same still pose). */
+    private static final long BG_DUR = 1800;
+    private long bgT0 = -1;
+    private float bgT = 0;
+
+    void wave() {
+        if (bgT0 < 0) {
+            bgT0 = SystemClock.uptimeMillis();
+            dirty = true;
+            run();
+        }
+    }
+
     void poke() {
         watch(900);
         labDirty = true;
@@ -404,6 +416,16 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             s.x = s.t;
             s.v = 0;
         }
+        if (bgT0 >= 0) {
+            float q = Math.min(1, (now - bgT0) / (float) BG_DUR);
+            bgT = q * q * (3 - 2 * q);
+            if (q >= 1) {
+                bgT0 = -1;
+                bgT = 0;
+            }
+            rFull = true;
+            dirty = true;
+        }
         boolean busyP = w2x.busy() || press0.busy();
         for (int i = 0; i < 6; i++) busyP |= press[i].busy();
         boolean za = cards != null && (cards.thumbAnim() || cards.thumbDrag());
@@ -510,7 +532,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
     private static final class Frame {
         float[] U = new float[24], Q = new float[24], SEL = new float[6], SEL2 = new float[6], LAB = new float[4], carU = new float[4];
         float[] GA = new float[3], GB = new float[3], lens = new float[8];
-        float T0x, T0y, touchS, L, sel5;
+        float T0x, T0y, touchS, L, sel5, bgT;
         boolean full, geo, lensOn, useW;
         float x0, y0, x1, y1;   // dirty rect, dp (x1 < x0 = nothing)
     }
@@ -550,6 +572,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         f.lens[6] = 1 + (LENS_MAG - 1) * Math.min(1, L);
         f.geo = geoDirty;
         geoDirty = false;
+        f.bgT = bgT;
         f.full = rFull;
         f.x0 = rx0;
         f.y0 = ry0;
@@ -759,7 +782,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             return a[0];
         }
 
-        private Prog pDown, pBlur, pComp, pLens, pGeo, pCopy, pWarp;
+        private Prog pDown, pBlur, pComp, pLens, pGeo, pCopy, pWarp, pSilk;
         private int sharp, labT, labT2;
         private Fbo half, hb, qa, qb, scn, geo, hW, qW;
         private String warpKey = "";
@@ -774,6 +797,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                 pGeo = new Prog(GlassShaders.GEO);
                 pCopy = new Prog(GlassShaders.COPY);
                 pWarp = new Prog(GlassShaders.WARP);
+                pSilk = new Prog(GlassShaders.SILK);
             } catch (RuntimeException e) {
                 android.util.Log.w("ModernGlass", "glass shader " + e.getMessage());
                 return false;
@@ -816,26 +840,15 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         }
 
-        /** The content under the glass: the background picture covering the screen, softened; blurred copies for the frost. */
-        private void rebuild() {
-            Bitmap bg = Bitmap.createBitmap(PW, PH, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(bg);
-            c.drawColor(0xFF04050A);
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inScaled = false;
-            Bitmap img = BitmapFactory.decodeResource(getResources(), BG_RES, o);
-            if (img != null) {
-                float s = Math.max(PW / (float) img.getWidth(), PH / (float) img.getHeight()), w = img.getWidth() * s, h = img.getHeight() * s;
-                Matrix m = new Matrix();
-                m.setScale(s, -s);                                  // flipped (row 0 = bottom), as WebGL's UNPACK_FLIP_Y
-                m.postTranslate((PW - w) / 2, PH - (PH - h) / 2);
-                c.drawBitmap(img, m, new Paint(Paint.FILTER_BITMAP_FLAG));
-                img.recycle();
-            }
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, sharp);
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bg, 0);
-            bg.recycle();
-            pass(pDown, half, sharp, p -> GLES20.glUniform2f(p.u("px"), 1f / PW, 1f / PH));
+        /** The content under the glass: the navy silk drawn in code (SILK) straight at half resolution, softened; blurred copies for the frost. */
+        private float bakedT = -1;
+
+        private void rebuild(final float t) {
+            bakedT = t;
+            pass(pSilk, half, 0, p -> {
+                GLES20.glUniform2f(p.u("R"), half.w, half.h);
+                GLES20.glUniform1f(p.u("T"), t);
+            });
             pass(pDown, qa, half.t, p -> GLES20.glUniform2f(p.u("px"), 1f / half.w, 1f / half.h));
             final float r = BLUR;
             for (int k = 0; k < 2; k++) {
@@ -852,8 +865,8 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
 
         private void render(final Frame f) {
             boolean full = f.full;
-            if (!baked) {
-                rebuild();
+            if (!baked || f.bgT != bakedT) {   // the silk is redrawn only while it breathes
+                rebuild(f.bgT);
                 full = true;
             }
             synchronized (labLock) {

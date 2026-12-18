@@ -941,9 +941,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
     }
 
     /** MODERN: the glass follows the zone colours (glow) and redraws its labels. */
+    private String bgSig;
+
     private void glassMirror() {
         if (glassGl == null) return;
         glassGl.glow(zones.get(0).color, zones.get(zones.size() - 1).color);
+        StringBuilder sb = new StringBuilder().append(selected);
+        for (Zone z : zones) sb.append('|').append(z.color).append(':').append(z.brightness);
+        String sig = sb.toString();
+        if (bgSig != null && !sig.equals(bgSig) && Skin.modern) glassGl.wave();   // zone / colour / brightness changed: the silk breathes once
+        bgSig = sig;
         glassGl.poke();
     }
 
