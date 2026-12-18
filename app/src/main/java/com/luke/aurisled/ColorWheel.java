@@ -412,11 +412,20 @@ final class ColorWheel extends View {
     }
 
     /** 34 px: the picked colour inside a 4 px white ring, a faint dark line inside it, a hairline outside, a soft shadow. */
+    private Bitmap kShadowBmp;
+
     private void drawKnob(Canvas c, float x, float y, int col) {
         float R = 17 * d;
+        if (kShadowBmp == null) {   // the soft shadow, blurred once (dragging only moves it)
+            int n = Math.round(2 * R + 40 * d);
+            kShadowBmp = Bitmap.createBitmap(n, n, Bitmap.Config.ALPHA_8);
+            Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+            q.setColor(0xFF000000);
+            q.setMaskFilter(new android.graphics.BlurMaskFilter(8.5f * d, android.graphics.BlurMaskFilter.Blur.NORMAL));
+            new Canvas(kShadowBmp).drawCircle(n / 2f, n / 2f, R, q);
+        }
         kShadow.setColor(0x73000000);
-        kShadow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 5 * d * 1.7f), android.graphics.BlurMaskFilter.Blur.NORMAL));
-        c.drawCircle(x, y + 3 * d, R, kShadow);
+        c.drawBitmap(kShadowBmp, x - kShadowBmp.getWidth() / 2f, y + 3 * d - kShadowBmp.getHeight() / 2f, kShadow);
         kRing.setStyle(Paint.Style.STROKE);
         kRing.setStrokeWidth(.6f * d);
         kRing.setColor(0x38000000);

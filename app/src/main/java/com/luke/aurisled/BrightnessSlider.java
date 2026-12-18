@@ -225,6 +225,41 @@ final class BrightnessSlider extends View {
         return r << 16 | g << 8 | bl;
     }
 
+    private static final float GLOW_PAD = 60;   // dp of room around the glow mask for its blur
+    private android.graphics.Bitmap glowMask, innerMask;
+    private int maskW, maskH;
+
+    /** The two soft glows of the fill, blurred once (they only move with the level and take the zone colour). */
+    private void ensureMasks() {
+        int W = getWidth(), H = getHeight();
+        if (glowMask != null && maskW == W && maskH == H) return;
+        maskW = W;
+        maskH = H;
+        float rad = 39 * d, pad = GLOW_PAD * d;
+        // outer: the fill's capsule shrunk by 6, as tall as two screens (its lower part is always cut by the bar)
+        android.graphics.Bitmap a = android.graphics.Bitmap.createBitmap(Math.round(W + 2 * pad), Math.round(2 * H + 2 * pad), android.graphics.Bitmap.Config.ALPHA_8);
+        Canvas ca = new Canvas(a);
+        Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+        q.setColor(0xFF000000);
+        q.setMaskFilter(new android.graphics.BlurMaskFilter(29f * d, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        float rr = Math.max(0, rad - 6 * d);
+        ca.drawRoundRect(new RectF(pad + 6 * d, pad, pad + W - 6 * d, pad + 2 * H), rr, rr, q);
+        glowMask = a;
+        // inner: white glow from the fill's edges inwards (inset 0 0 18px), inside a capsule as tall as two screens
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(W, 2 * H, android.graphics.Bitmap.Config.ALPHA_8);
+        Canvas cb = new Canvas(b);
+        android.graphics.Path in = new android.graphics.Path();
+        in.addRoundRect(new RectF(0, 0, W, 2 * H), rad, rad, android.graphics.Path.Direction.CW);
+        cb.clipPath(in);
+        Paint s2 = new Paint(Paint.ANTI_ALIAS_FLAG);
+        s2.setStyle(Paint.Style.STROKE);
+        s2.setStrokeWidth(40 * d);
+        s2.setColor(0xFF000000);
+        s2.setMaskFilter(new android.graphics.BlurMaskFilter(15f * d, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        cb.drawRoundRect(new RectF(-20 * d, -20 * d, W + 20 * d, 2 * H + 20 * d), rad + 20 * d, rad + 20 * d, s2);
+        innerMask = b;
+    }
+
     private void drawModern(Canvas c) {
         float W = getWidth(), H = getHeight(), rad = 39 * d;
         rect.set(0, 0, W, H);
@@ -237,11 +272,11 @@ final class BrightnessSlider extends View {
         fr.set(0, H - h, W, H);
         int fc = tint & 0xFFFFFF;
         int layer = c.saveLayerAlpha(rect, Math.round(255 * .92f));
-        // outer glow: 0 0 34px -6px, the colour at 70 %
+        // outer glow: 0 0 34px -6px, the colour at 70 % (blurred once into a mask, then only moved and tinted: no blur per frame)
+        ensureMasks();
         mGlow.setColor(0xB3000000 | fc);
-        mGlow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 29f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
-        android.graphics.RectF g = new android.graphics.RectF(fr.left + 6 * d, fr.top + 6 * d, fr.right - 6 * d, fr.bottom - 6 * d);
-        c.drawRoundRect(g, Math.max(0, rad - 6 * d), Math.max(0, rad - 6 * d), mGlow);
+        mGlow.setMaskFilter(null);
+        c.drawBitmap(glowMask, -GLOW_PAD * d, fr.top + 6 * d - GLOW_PAD * d, mGlow);
         // the fill: brighter at the top, the colour, deeper at the bottom
         mFill.setShader(new LinearGradient(0, fr.top, 0, fr.bottom, new int[]{0xFF000000 | mix(fc, 0xFFFFFF, .78f), 0xFF000000 | fc, 0xFF000000 | mix(fc, 0, .62f)},
                 new float[]{0f, .32f, 1f}, Shader.TileMode.CLAMP));
@@ -252,13 +287,8 @@ final class BrightnessSlider extends View {
         mp.addRoundRect(fr, rad, rad, android.graphics.Path.Direction.CW);
         c.save();
         c.clipPath(mp);
-        mLine.setStyle(Paint.Style.STROKE);
-        mLine.setStrokeWidth(40 * d);
         mLine.setColor(0x1FFFFFFF);
-        mLine.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 15f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
-        android.graphics.RectF o = new android.graphics.RectF(fr.left - 20 * d, fr.top - 20 * d, fr.right + 20 * d, fr.bottom + 20 * d);
-        c.drawRoundRect(o, rad + 20 * d, rad + 20 * d, mLine);
-        mLine.setMaskFilter(null);
+        c.drawBitmap(innerMask, 0, fr.top, mLine);
         mq.reset();
         android.graphics.RectF sh = new android.graphics.RectF(fr.left, fr.top + d, fr.right, fr.bottom + d);
         mq.addRoundRect(sh, rad, rad, android.graphics.Path.Direction.CW);

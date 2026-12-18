@@ -1,6 +1,7 @@
 package com.luke.aurisled;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
@@ -293,6 +294,58 @@ final class FavoritesBar extends View {
         return 1.08f + (1f - 1.08f) * POP_E.getInterpolation((t - .45f) / .55f);
     }
 
+    private final Paint mBead = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private final java.util.HashMap<String, Bitmap> beads = new java.util.HashMap<>();
+
+    /** One preset bead, drawn once per colour (its blurs never run again while you tap or the bar redraws). */
+    private Bitmap bead(Favorite f, float rad) {
+        String k = f.encode() + "/" + Math.round(rad);
+        Bitmap bm = beads.get(k);
+        if (bm != null) return bm;
+        if (beads.size() > 32) beads.clear();
+        int n = Math.round(rad * 4f);
+        bm = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bm);
+        float cx = n / 2f, cy = n / 2f;
+        // drop shadow: 0 4px 10px -4px #000
+        mShadow.setColor(0xFF000000);
+        mShadow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 8.2f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+        c.drawCircle(cx, cy + 4 * d, rad - 4 * d, mShadow);
+        // the colour (split: top = dash + doors, bottom = feet)
+        if (f.type == Favorite.GENERIC || zones == null || zones.size() < 2) {
+            mFill.setColor(0xFF000000 | f.color());
+            c.drawCircle(cx, cy, rad, mFill);
+        } else {
+            int top = f.colorFor(Zone.DASH), bottom = f.colorFor(Zone.FEET);
+            mFill.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
+            c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180, 180, true, mFill);
+            mFill.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
+            c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 0, 180, true, mFill);
+        }
+        // highlight: radial at 35 % / 30 %, #ffffff55 fading out at 45 % of the farthest corner
+        float hx = cx - rad + .35f * 2 * rad, hy = cy - rad + .30f * 2 * rad;
+        float far = (float) Math.hypot(cx + rad - hx, cy + rad - hy);
+        mHi.setShader(new RadialGradient(hx, hy, far * .45f, 0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        c.drawCircle(cx, cy, rad, mHi);
+        // inset light at the top edge (0 1px 1px white .6) and a darker lower edge (0 -3px 6px black .25)
+        c.save();
+        mClip.reset();
+        mClip.addCircle(cx, cy, rad, android.graphics.Path.Direction.CW);
+        c.clipPath(mClip);
+        mIn.setStyle(Paint.Style.STROKE);
+        mIn.setStrokeWidth(6 * d);
+        mIn.setColor(0x99FFFFFF);
+        mIn.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(.5f, .5f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+        c.drawCircle(cx, cy + d, rad + 3 * d, mIn);
+        mIn.setStrokeWidth(20 * d);
+        mIn.setColor(0x40000000);
+        mIn.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 5.2f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+        c.drawCircle(cx, cy - 3 * d, rad + 10 * d, mIn);
+        c.restore();
+        beads.put(k, bm);
+        return bm;
+    }
+
     private void drawModern(Canvas c) {
         float cy = getHeight() / 2f, rad = 17 * d;
         for (int i = 0; i < slots(); i++) {
@@ -305,42 +358,8 @@ final class FavoritesBar extends View {
             if (i == popSlot && popT < 1f) sc *= popScale();
             c.save();
             c.scale(sc, sc, cx, cy);
-            // drop shadow: 0 4px 10px -4px #000
-            mShadow.setColor(0xFF000000);
-            mShadow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 8.2f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
-            c.drawCircle(cx, cy + 4 * d, rad - 4 * d, mShadow);
-            // the colour (split: top = dash + doors, bottom = feet)
-            Favorite f = colors.get(i);
-            if (f.type == Favorite.GENERIC || zones == null || zones.size() < 2) {
-                mFill.setColor(0xFF000000 | f.color());
-                c.drawCircle(cx, cy, rad, mFill);
-            } else {
-                int top = f.colorFor(Zone.DASH), bottom = f.colorFor(Zone.FEET);
-                mFill.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
-                c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180, 180, true, mFill);
-                mFill.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
-                c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 0, 180, true, mFill);
-            }
-            // highlight: radial at 35 % / 30 %, #ffffff55 fading out at 45 % of the farthest corner
-            float hx = cx - rad + .35f * 2 * rad, hy = cy - rad + .30f * 2 * rad;
-            float far = (float) Math.hypot(cx + rad - hx, cy + rad - hy);
-            mHi.setShader(new RadialGradient(hx, hy, far * .45f, 0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-            c.drawCircle(cx, cy, rad, mHi);
-            // inset light at the top edge (0 1px 1px white .6) and a darker lower edge (0 -3px 6px black .25)
-            c.save();
-            mClip.reset();
-            mClip.addCircle(cx, cy, rad, android.graphics.Path.Direction.CW);
-            c.clipPath(mClip);
-            mIn.setStyle(Paint.Style.STROKE);
-            mIn.setStrokeWidth(6 * d);
-            mIn.setColor(0x99FFFFFF);
-            mIn.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(.5f, .5f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
-            c.drawCircle(cx, cy + d, rad + 3 * d, mIn);
-            mIn.setStrokeWidth(20 * d);
-            mIn.setColor(0x40000000);
-            mIn.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 5.2f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
-            c.drawCircle(cx, cy - 3 * d, rad + 10 * d, mIn);
-            c.restore();
+            Bitmap bead = bead(colors.get(i), rad);
+            c.drawBitmap(bead, cx - bead.getWidth() / 2f, cy - bead.getHeight() / 2f, mBead);
             c.restore();
             // the ring that leaves a tapped preset: 1.5 px white .75, grows to 1.55×, fades out
             if (i == popSlot && popT < 1f) {
