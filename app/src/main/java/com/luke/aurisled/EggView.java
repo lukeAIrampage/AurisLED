@@ -41,7 +41,7 @@ final class EggView extends View {
 
     // timeline (ms)
     private static final int LOCK0 = 5200, FIRE0 = 6100, BOOM0 = 8266, BOOM1 = 8436, EMPTY0 = 8436, EMPTY1 = 11436, END = 12436;
-    private static final int RED = 0xFF1A10, PALE = 0x8CC8FF;
+    private static final int RED = 0xFF0000, PALE = 0x8CC8FF;   // pure red: the tiny green/blue in the old one turned the strips pinkish
     private static final long BLACK = 420;   // the panel fades to black before the egg comes in
 
     private final Host host;
@@ -139,7 +139,7 @@ final class EggView extends View {
             lampLv[k] = 1;
         }
         try {
-            int id = getResources().getIdentifier("egg_audio", "raw", getContext().getPackageName());
+            int id = getResources().getIdentifier("egg_audio2", "raw", getContext().getPackageName());
             if (id != 0) {
                 au = Sfx.player(getContext(), id);
                 if (au != null) au.start();
@@ -265,8 +265,8 @@ final class EggView extends View {
         if (t >= LOCK0 && t < BOOM0) dash = mix(RED, PALE, (t - LOCK0) / 90f);
         else if (t >= BOOM0 && t < BOOM0 + 150) dash = mix(PALE, RED, (t - BOOM0) / 150f);
         boolean shot = false;
-        for (int s0 : shots) if (t >= s0 && t - s0 < 110) shot = true;
-        doors = shot ? 0x00FF00 : -1;   // DESKA + DRZWI: the blaster's flash, pure green for 110 ms
+        for (int s0 : shots) if (t >= s0 && t - s0 < 220) shot = true;
+        doors = shot ? 0x00FF00 : -1;   // DESKA + DRZWI: the blaster's flash, pure green for 220 ms (the strips fade in; 110 ms never reached full green)
         host.onEggLeds(dash, feet, doors);
     }
 
