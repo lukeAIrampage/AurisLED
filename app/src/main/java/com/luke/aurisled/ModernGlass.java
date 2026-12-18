@@ -36,7 +36,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
 
     /** The preview's material constants (G). */
     static final float SOFT = 3.2f, THICK = 26, IOR = 1.5f, BEVEL = 18, FROST = .55f, BLUR = 2.4f, SAT = 1.6f, TINT = .16f, CA = .08f,
-            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.0f, LENS_THICK = 9, LENS_CA = .03f;
+            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.12f, LENS_THICK = 9, LENS_CA = .03f;
 
     /** Background picture under the glass (an image file, resized for the screen). Teal silk turned 180° = the default. */
     static final int BG_RES = R.drawable.mbg_teal_r1b;
@@ -262,12 +262,12 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             SEL2[5] = alphaOf(wmode);
         } else SEL2[5] = 0;
         // the lens lifts while the selection travels or the bar is held, then sinks back: it follows the travel's own curve
-        float bell = cards != null && cards.thumbAnim() ? (float) Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, cards.thumbP())))), .9) : 0;
+        float bell = cards != null && cards.thumbAnim() ? cards.thumbLift() : 0;   // up fast, stays up while it travels, settles
         if (Float.isNaN(press0.x) || Float.isInfinite(press0.x)) {
             press0.x = press0.t;
             press0.v = 0;
         }
-        press0.t = cards != null && cards.thumbDrag() ? 1 : (held == 0 ? .4f : 0);
+        press0.t = cards != null && cards.thumbDrag() ? 1 : (held == 0 ? 1 : 0);
         lift.x = lift.t = Math.min(1, Math.max(0, Math.max(bell, press0.x)));
         lift.v = 0;
         // label fades count as changes
@@ -462,7 +462,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
     }
 
     // ---------------------------------------------------------------- the zone labels, drawn into a small texture (so the lens magnifies them)
-    private Bitmap labBmp;
+    private Bitmap labBmp, labBmp2;   // as they rest | all in their colours (the lens shows this one, as iOS)
     private final Object labLock = new Object();
     private boolean labNew;
     private String labSig = "";
@@ -482,15 +482,21 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         LAB[3] = H0;
         int pw = (int) Math.ceil(W0 * K), ph = (int) Math.ceil(H0 * K);
         synchronized (labLock) {
-            if (labBmp == null || labBmp.getWidth() != pw || labBmp.getHeight() != ph) labBmp = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
-            labBmp.eraseColor(0);
-            Canvas c = new Canvas(labBmp);
-            // flipped (row 0 = bottom), as WebGL's UNPACK_FLIP_Y: the shader samples it the same way
-            c.translate(0, ph);
-            c.scale(1, -1);
-            c.scale(K, K);
-            c.translate(m, m);
-            cards.drawLabels(c, LA, Math.max(.001f, alphaOf(cards)));
+            if (labBmp == null || labBmp.getWidth() != pw || labBmp.getHeight() != ph) {
+                labBmp = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+                labBmp2 = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888);
+            }
+            for (int pass = 0; pass < 2; pass++) {
+                Bitmap bm = pass == 0 ? labBmp : labBmp2;
+                bm.eraseColor(0);
+                Canvas c = new Canvas(bm);
+                // flipped (row 0 = bottom), as WebGL's UNPACK_FLIP_Y: the shader samples it the same way
+                c.translate(0, ph);
+                c.scale(1, -1);
+                c.scale(K, K);
+                c.translate(m, m);
+                cards.drawLabels(c, LA, Math.max(.001f, alphaOf(cards)), pass == 1);
+            }
             labNew = true;
         }
         mark(X0, Y0, X0 + W0, Y0 + H0);
@@ -531,16 +537,15 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         float L = Math.max(0, lift.x);
         f.L = L;
         f.lensOn = L > .003f && SEL[5] > 0;
-        // lens: grows out of the flat droplet, taller than the bar, then sinks back into it
-        float bh = U[3] - 3, lx0 = U[0] - U[2] + 3, lx1 = U[0] + U[2] - 3, lf = Math.max(0, Math.min(1, lift.x));
-        float lhh = SEL[3] + (bh - SEL[3]) * lf, lhw = Math.min((lx1 - lx0) / 2, SEL[2] + (bh - SEL[3]) * lf);
-        float lcx = Math.max(lx0 + lhw, Math.min(lx1 - lhw, SEL[0]));   // never leaves the bar
+        // the lifted lens is bigger than the bar (it overhangs it a little, as iOS) and magnifies what is under it
+        float lf = Math.max(0, Math.min(1, lift.x)), grow = 9 * lf, lhh = SEL[3] + grow, lhw = SEL[2] + grow * .8f;
+        float lcx = Math.max(U[0] - U[2] + lhw - 7, Math.min(U[0] + U[2] - lhw + 7, SEL[0]));
         f.lens[0] = lcx;
         f.lens[1] = U[1];
         f.lens[2] = Math.max(1, lhw);
         f.lens[3] = Math.max(1, lhh);
         f.lens[4] = Math.min(lhw, lhh);
-        f.lens[5] = Math.min(1, L) * (SEL[5] > 0 ? 1 : 0);
+        f.lens[5] = Math.min(1, L * 4) * (SEL[5] > 0 ? 1 : 0);   // the lens is solid glass almost at once; its size and zoom follow the lift
         f.lens[6] = 1 + (LENS_MAG - 1) * Math.min(1, L);
         f.geo = geoDirty;
         geoDirty = false;
@@ -754,7 +759,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         }
 
         private Prog pDown, pBlur, pComp, pLens, pGeo, pCopy, pWarp;
-        private int sharp, labT;
+        private int sharp, labT, labT2;
         private Fbo half, hb, qa, qb, scn, geo, hW, qW;
         private String warpKey = "";
         private boolean baked;
@@ -782,6 +787,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, 0);
             sharp = tex(0, 0, false);
             labT = tex(1, 1, false);   // empty (transparent) until the first labels arrive
+            labT2 = tex(1, 1, false);
             half = new Fbo(PW >> 1, PH >> 1, false);
             hb = new Fbo(PW >> 1, PH >> 1, false);
             qa = new Fbo(PW >> 2, PH >> 2, false);
@@ -853,6 +859,8 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                 if (labNew && labBmp != null) {
                     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, labT);
                     GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, labBmp, 0);
+                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, labT2);
+                    GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, labBmp2, 0);
                     labNew = false;
                 }
             }
@@ -931,6 +939,11 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             if (!f.lensOn) pass(pCopy, null, scn.t, null);
             else pass(pLens, null, scn.t, p -> {
                 GLES20.glUniform1i(p.u("uScn"), 0);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE1);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, labT2);
+                GLES20.glUniform1i(p.u("uLab2"), 1);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                GLES20.glUniform4f(p.u("uLabR"), f.LAB[0], f.LAB[1], f.LAB[2], f.LAB[3]);
                 GLES20.glUniform2f(p.u("uRes"), PW, PH);
                 GLES20.glUniform1f(p.u("uDpr"), K);
                 GLES20.glUniform4f(p.u("uL"), f.lens[0], f.lens[1], f.lens[2], f.lens[3]);

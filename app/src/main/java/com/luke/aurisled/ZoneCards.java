@@ -474,10 +474,10 @@ final class ZoneCards extends View {
         thAnim = true;
         thP = 0;
         thVa = ValueAnimator.ofFloat(0f, 1f);
-        thVa.setDuration(540);
+        thVa.setDuration(620);
         thVa.setInterpolator(new android.view.animation.LinearInterpolator());
         thVa.addUpdateListener(a -> {
-            float t = (float) a.getAnimatedValue(), lead = ez(t / .88f), trail = ez((t - .12f) / .88f);
+            float t = (float) a.getAnimatedValue(), tt = Math.min(1f, t / .55f), lead = ez(tt / .88f), trail = ez((tt - .12f) / .88f);   // travel in the first 55 %, lifted; then it settles
             if (right) {
                 thR = R1 + (R2 - R1) * lead;
                 thL = L1 + (L2 - L1) * trail;
@@ -519,6 +519,18 @@ final class ZoneCards extends View {
         return thP;
     }
 
+    /** How far the lens is lifted during a glide: up fast, up while it travels, then it settles (as iOS). */
+    float thumbLift() {
+        float p = Math.max(0, Math.min(1, thP));
+        if (p < .12f) return sst(p / .12f);
+        if (p < .62f) return 1;
+        return 1 - sst((p - .62f) / .38f);
+    }
+
+    private static float sst(float x) {
+        return x * x * (3 - 2 * x);
+    }
+
     float cardAlphaAt(int i) {
         return i >= 0 && i < cardAlpha.length ? cardAlpha[i] : 1f;
     }
@@ -552,6 +564,11 @@ final class ZoneCards extends View {
      * la = per card opacity, then the thumb's.
      */
     void drawLabels(Canvas c, float[] la, float barA) {
+        drawLabels(c, la, barA, false);
+    }
+
+    /** tinted: every icon in its zone's colour (the copy the lifted lens shows). */
+    void drawLabels(Canvas c, float[] la, float barA, boolean tinted) {
         int n = count();
         if (n == 0) return;
         float W = getWidth() / d, H = getHeight() / d, cw = (W - 2 * M_PAD) / n;
@@ -572,15 +589,15 @@ final class ZoneCards extends View {
             float x = M_PAD + i * cw, top = M_PAD, bot = H - M_PAD;
             float ca = i < la.length ? la[i] : 1f;
             if (ca <= .002f) continue;
-            if (i != 0 && i != onI && i - 1 != onI) {   // dividers
+            if (!tinted && i != 0 && i != onI && i - 1 != onI) {   // dividers
                 mDiv.setColor(0x1AFFFFFF);
                 mDiv.setAlpha(Math.round(0x1A * ca));
                 c.drawRect(x - .5f, top + 16, x + .5f, bot - 16, mDiv);
             }
-            boolean on = i == onI;
+            boolean on = tinted || i == onI;
             int zi = zoneOf(i), code = zi < 0 ? -1 : zones.get(zi).code;
             float cx = x + cw / 2f, cy = (top + bot) / 2f;
-            float a = ca * (on ? .75f + .25f * thumbA : 1f);
+            float a = ca * (on && !tinted ? .75f + .25f * thumbA : 1f);
             int white = 0xEBFFFFFF;
             if (code == Zone.DASH) wheelIcon(c, cx, cy, on ? 0xFF000000 | dash : white, a);
             else if (code == Zone.FEET) seatIcon(c, cx, cy, on ? 0xFF000000 | feet : white, a, 32);

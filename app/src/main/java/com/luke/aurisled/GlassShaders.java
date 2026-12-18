@@ -103,7 +103,7 @@ final class GlassShaders {
             + "void main(){gl_FragColor=texture2D(t,Wc(uv));}";
 
     static final String LENS = HEAD + "\n"
-            + "uniform sampler2D uScn;uniform vec4 uL;uniform vec4 uLQ;uniform vec2 uLC;   // uLC: zoom centre = the label under the lens\n"
+            + "uniform sampler2D uScn,uLab2;uniform vec4 uLabR;uniform vec4 uL;uniform vec4 uLQ;uniform vec2 uLC;   // uLC: zoom centre = the label under the lens\n"
             + "   // lens centre, half size | radius, lift, magnification, -\n"
             + "uniform float uThick,uIor,uSpec,uCA;\n"
             + "vec2 toUv(vec2 q){return vec2(q.x*uDpr/uRes.x,1.-q.y*uDpr/uRes.y);}\n"
@@ -124,6 +124,7 @@ final class GlassShaders {
             + "      vec2 qq=z+disp*(1.+uCA),qb=z+disp*(1.-uCA);\n"
             + "      vec3 c=vec3(texture2D(uScn,toUv(qq)).r,texture2D(uScn,toUv(q)).g,texture2D(uScn,toUv(qb)).b);\n"
             + "      c=c*1.05+.035;\n"
+            + "      {vec2 lu=(q-uLabR.xy)/uLabR.zw;if(lu.x>0.&&lu.y>0.&&lu.x<1.&&lu.y<1.){vec4 l=texture2D(uLab2,vec2(lu.x,1.-lu.y));c=mix(c,l.rgb,l.a);}}   // under the lens the icons show in their colours, full strength (as iOS)\n"
             + "      vec2 Ld=normalize(vec2(-.55,-1.));float f=dot(g,Ld);\n"
             + "      float rim=1.-smoothstep(0.,1.8,-d);\n"
             + "      float spec=rim*(.3+1.1*pow(max(f,0.),1.4)+.6*pow(max(-f,0.),1.4)),fres=(1.-Nn.z)*(.5+.5*abs(f));\n"
