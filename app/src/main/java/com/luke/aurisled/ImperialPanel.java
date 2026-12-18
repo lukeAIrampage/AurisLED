@@ -194,8 +194,8 @@ final class ImperialPanel extends View {
         this.host = host;
         setClickable(true);
         mixer = new ShotMixer(c);
-        base = bmp("imp2_base");
-        sample = bmp("imp2_col_sample");
+        base = bmp("imp2_base3");
+        sample = bmp("imp2_col_sample4");
         for (int i = 0; i < LAY.length; i++) lay[i] = bmp("imp2_" + LAY[i]);
         add.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         glassB = bmp("imp_holo_glass");
