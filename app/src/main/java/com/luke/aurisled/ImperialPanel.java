@@ -1485,16 +1485,15 @@ final class ImperialPanel extends View {
                     long now = SystemClock.uptimeMillis();
                     if (now - lastTap < 300) {
                         lastTap = 0;
-                        ring = null;
-                        host.onColor(0xFFFFFF, true);
-                        ringFor = 0xFFFFFF;
-                        ringCache = new float[]{GCX, GCY};
                         tDone = true;
+                        mixer.toneOn(wheelLevel(x, y));   // the hum: highest in the white centre, lowest at the rim
+                        glideWhite();
                     } else {
                         lastTap = now;
+                        if (whiteGlide != null) whiteGlide.cancel();
                         colorAt(x, y, false);
+                        mixer.toneOn(wheelLevel(x, y));
                     }
-                    mixer.toneOn(wheelLevel(x, y));   // the hum: highest in the white centre, lowest at the rim
                 }
                 if (!none && x >= ST_X && x <= ST_X + ST_W && y >= ST_Y && y <= ST_Y + ST_H) {
                     tKind = T_STRIP;
@@ -1540,7 +1539,8 @@ final class ImperialPanel extends View {
                 }
                 else if (tKind == T_COL) {
                     if (!tDone) colorAt(x, y, true);
-                    mixer.toneOff();
+                    if (whiteGlide != null && whiteGlide.isRunning()) glideToneOff = true;   // the hum rides the glide to the end
+                    else mixer.toneOff();
                 }
                 else if (tKind == T_STRIP) {
                     brightnessAt(y, true);
@@ -1587,6 +1587,36 @@ final class ImperialPanel extends View {
             if (want != host.selected()) host.onSelect(want);
         }
         invalidate();
+    }
+
+    private android.animation.ValueAnimator whiteGlide;
+    private boolean glideToneOff;
+
+    /** Double tap: the dot glides to the white centre on a slow sine (0.8 s); the colour and the hum glide with it. */
+    private void glideWhite() {
+        if (whiteGlide != null) whiteGlide.cancel();
+        float[] f0 = ring != null ? ring : ringPos();
+        final float fx = f0 != null ? f0[0] : GCX, fy = f0 != null ? f0[1] : GCY;
+        glideToneOff = false;
+        whiteGlide = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        whiteGlide.setDuration(800);
+        whiteGlide.setInterpolator(t -> (float) (-(Math.cos(Math.PI * t) - 1) / 2));
+        whiteGlide.addUpdateListener(a -> {
+            float e = (float) a.getAnimatedValue(), px = fx + (GCX - fx) * e, py = fy + (GCY - fy) * e;
+            boolean end = a.getAnimatedFraction() >= 1f;
+            ring = new float[]{px, py};
+            host.onColor(end ? 0xFFFFFF : pick(px, py), end);
+            mixer.toneSet(wheelLevel(COL_X + px, SC_Y + py));
+            if (end) {
+                ring = null;
+                ringFor = 0xFFFFFF;
+                ringCache = new float[]{GCX, GCY};
+                if (glideToneOff || tKind != T_COL) mixer.toneOff();
+                glideToneOff = false;
+            }
+            invalidate();
+        });
+        whiteGlide.start();
     }
 
     private void colorAt(float x, float y, boolean done) {
