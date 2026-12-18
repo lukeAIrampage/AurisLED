@@ -1217,7 +1217,7 @@ final class ImperialPanel extends View {
 
     private void empPrep() {
         if (emp != null || empPreparing) return;
-        int id = getResources().getIdentifier("imp_holo_emperor", "raw", getContext().getPackageName());
+        int id = getResources().getIdentifier("imp_holo_emperor2", "raw", getContext().getPackageName());
         if (id == 0 || tv == null || tv.getSurfaceTexture() == null) return;
         try {
             emp = new MediaPlayer();
