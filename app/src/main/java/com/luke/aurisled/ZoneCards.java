@@ -601,18 +601,14 @@ final class ZoneCards extends View {
             } else if (code == Zone.FEET) {
                 maskIcon(c, R.drawable.zone_seat, cx, cy, tinted ? feet : white, a, 28);
                 name = zones.get(zi).name;
-            } else {   // both: one solid disc; tinted = dash colour on top, feet below
+            } else {   // both: the whole car (traced from Bobas' photo, facing like the seat); tinted = dash colour on top, feet below
                 name = "Wszystkie";
-                iFill.setMaskFilter(null);
-                iFill.setColor(tinted ? dash : white);
-                iFill.setAlpha(Math.round(Color.alpha(iFill.getColor()) * a));
-                c.drawCircle(cx, cy, 11, iFill);
+                float w = 51, h = 17, cyc = cy + 3;
+                maskIcon(c, R.drawable.zone_car, cx, cyc, tinted ? dash : white, a, w, h);
                 if (tinted) {
                     c.save();
-                    c.clipRect(cx - 12, cy, cx + 12, cy + 12);
-                    iFill.setColor(feet);
-                    iFill.setAlpha(Math.round(255 * a));
-                    c.drawCircle(cx, cy, 11, iFill);
+                    c.clipRect(cx - w / 2, cyc - h / 2 + h * .52f, cx + w / 2, cyc + h / 2);
+                    maskIcon(c, R.drawable.zone_car, cx, cyc, feet, a, w, h);
                     c.restore();
                 }
             }
@@ -631,6 +627,10 @@ final class ZoneCards extends View {
 
     /** Bobas' drawings (Auris wheel, Auris seat) as alpha masks, tinted. */
     private void maskIcon(Canvas c, int res, float x, float y, int col, float a, float size) {
+        maskIcon(c, res, x, y, col, a, size, size);
+    }
+
+    private void maskIcon(Canvas c, int res, float x, float y, int col, float a, float size, float hgt) {
         android.graphics.Bitmap m = masks.get(res);
         if (m == null) {
             m = Skin.bitmap(getResources(), res);
@@ -639,7 +639,7 @@ final class ZoneCards extends View {
         }
         seatP.setColorFilter(new android.graphics.PorterDuffColorFilter(col | 0xFF000000, android.graphics.PorterDuff.Mode.SRC_IN));
         seatP.setAlpha(Math.round(Color.alpha(col) * a));
-        c.drawBitmap(m, null, new android.graphics.RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), seatP);
+        c.drawBitmap(m, null, new android.graphics.RectF(x - size / 2, y - hgt / 2, x + size / 2, y + hgt / 2), seatP);
     }
 
     private float downX;

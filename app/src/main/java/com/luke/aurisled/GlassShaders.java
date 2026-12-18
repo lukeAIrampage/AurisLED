@@ -123,7 +123,7 @@ final class GlassShaders {
             + "      float h;vec3 Nn=bevelN(g,d,min(uLQ.x,16.),uThick,h);\n"
             + "      vec3 R=refract(vec3(0.,0.,-1.),Nn,1./uIor);\n"
             + "      vec2 disp=R.xy/max(-R.z,.15)*(h*uThick+uThick*.35);float dl=length(disp);if(dl>8.)disp*=8./dl;disp=-disp;\n"
-            + "      float wb=1.-smoothstep(0.,min(uLQ.x*.8,24.),-d);disp-=g*7.*pow(wb,1.7);   // a rounder dome: the bend starts further in and grows smoothly to the rim   // wide edge band: content bends as it nears the rim (icons warp as they pass it)   // the rim bends what is OUTSIDE the lens in (not the label above the rim: that made ghost letters)   // capped: the rim must not reach the next glass piece\n"
+            + "      float wb=1.-smoothstep(0.,11.,-d);disp-=g*10.*wb*wb;   // edge band: content bends as it nears the rim   // wide edge band: content bends as it nears the rim (icons warp as they pass it)   // the rim bends what is OUTSIDE the lens in (not the label above the rim: that made ghost letters)   // capped: the rim must not reach the next glass piece\n"
             + "      vec2 z=uLC+(p-uLC)/uLQ.z;vec2 q=z+disp;                       // clear lens: magnify + refract what is under it\n"
             + "      float ew=1.-smoothstep(0.,14.,-d);vec2 qq=z+disp*(1.+uCA)+g*ew*.5,qb=z+disp*(1.-uCA)-g*ew*.5;   // light splits into colours at the rim\n"
             + "      vec3 c=vec3(texture2D(uScn,toUv(qq)).r,texture2D(uScn,toUv(q)).g,texture2D(uScn,toUv(qb)).b);\n"
