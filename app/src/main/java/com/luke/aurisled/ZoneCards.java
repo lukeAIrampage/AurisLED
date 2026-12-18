@@ -8,6 +8,7 @@ import android.graphics.BlurMaskFilter;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Path;
 import android.graphics.Paint;
@@ -578,116 +579,71 @@ final class ZoneCards extends View {
             }
             boolean on = i == onI;
             int zi = zoneOf(i), code = zi < 0 ? -1 : zones.get(zi).code;
-            float cx = x + cw / 2f;
-            zoneIcon(c, cx, top + 20, ca * (on ? 1f : .78f), code == Zone.DASH ? 0 : code == Zone.FEET ? 1 : 2, dash, feet);
-            // the name under the icon (iOS-style tab); the selected one rises with its thumb
-            mName.setTextAlign(Paint.Align.CENTER);
-            mName.setColor(0xFFFFFFFF);
-            mName.setAlpha(Math.round((on ? .95f : .6f) * 255 * ca * (on ? .65f + .35f * thumbA : 1f)));
-            c.drawText(name(i), cx, bot - 9, mName);
-        }
-    }
-
-    private final Paint iStroke = new Paint(Paint.ANTI_ALIAS_FLAG), iFill = new Paint(Paint.ANTI_ALIAS_FLAG), iGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Path iPath = new android.graphics.Path();
-
-    /** Bobas' Auris seat icon (no heating arrows), centre-line points in his 1328x1138 drawing + corner radius; light strip under it. */
-    private static final float SEAT_K = .03835f, SEAT_CX = 695, SEAT_CY = 540, SEAT_W = 38;
-    private static final float[][] SEAT = {{340, 556, 88}, {839, 574, 35}, {970, 197, 20}, {1050, 207, 15}, {921, 805, 30}, {501, 805, 25}};
-    private static final float[] SEAT_STRIP = {487, 936, 882};
-
-    /**
-     * Zone icons (drawn into the glass, so the lens refracts them): Deska = steering wheel (dash colour),
-     * Nogi = the Auris seat with its light strip (feet colour), Wszystkie = split ring (top = dash, bottom = feet).
-     */
-    private void zoneIcon(Canvas c, float x, float y, float a, int kind, int dashCol, int feetCol) {
-        iStroke.setStyle(Paint.Style.STROKE);
-        iStroke.setStrokeCap(Paint.Cap.ROUND);
-        iStroke.setStrokeJoin(Paint.Join.ROUND);
-        if (kind == 0) {   // steering wheel
-            iPath.reset();
-            iPath.addCircle(x, y, 11, android.graphics.Path.Direction.CW);
-            glow(c, iPath, dashCol, 2.2f, a);
-            iPath.reset();
-            iPath.moveTo(x - 10.6f, y + 1.2f);
-            iPath.cubicTo(x - 6, y - .4f, x - 4.5f, y + .2f, x - 3.6f, y + 1.6f);
-            iPath.moveTo(x + 10.6f, y + 1.2f);
-            iPath.cubicTo(x + 6, y - .4f, x + 4.5f, y + .2f, x + 3.6f, y + 1.6f);
-            iPath.moveTo(x - 1.6f, y + 4.4f);
-            iPath.lineTo(x - 1.8f, y + 10.8f);
-            iPath.moveTo(x + 1.6f, y + 4.4f);
-            iPath.lineTo(x + 1.8f, y + 10.8f);
-            glow(c, iPath, dashCol, 2.4f, a);
-            iFill.setMaskFilter(null);
-            iFill.setColor(0xFF000000 | dashCol);
-            iFill.setAlpha(Math.round(255 * a));
-            c.drawCircle(x, y + 1.6f, 3.4f, iFill);
-        } else if (kind == 1) {   // the Auris seat + its light strip
-            iPath.reset();
-            int n = SEAT.length;
-            for (int i = 0; i < n; i++) {
-                float[] A = SEAT[(i + n - 1) % n], Q = SEAT[i], B = SEAT[(i + 1) % n];
-                float qx = mx(x, Q[0]), qy = my(y, Q[1]), r = Q[2] * SEAT_K;
-                float[] p1 = toward(qx, qy, mx(x, A[0]), my(y, A[1]), r), p2 = toward(qx, qy, mx(x, B[0]), my(y, B[1]), r);
-                if (i == 0) iPath.moveTo(p1[0], p1[1]);
-                else iPath.lineTo(p1[0], p1[1]);
-                iPath.quadTo(qx, qy, p2[0], p2[1]);
+            float cx = x + cw / 2f, cy = (top + bot) / 2f;
+            float a = ca * (on ? .75f + .25f * thumbA : 1f);
+            int white = 0xEBFFFFFF;
+            if (code == Zone.DASH) wheelIcon(c, cx, cy, on ? 0xFF000000 | dash : white, a);
+            else if (code == Zone.FEET) seatIcon(c, cx, cy, on ? 0xFF000000 | feet : white, a, 32);
+            else {   // both: one solid disc; selected = dash colour on top, feet below
+                iFill.setMaskFilter(null);
+                iFill.setColor(on ? 0xFF000000 | dash : white);
+                iFill.setAlpha(Math.round(Color.alpha(iFill.getColor()) * a));
+                c.drawCircle(cx, cy, 12, iFill);
+                if (on) {
+                    c.save();
+                    c.clipRect(cx - 13, cy, cx + 13, cy + 13);
+                    iFill.setColor(0xFF000000 | feet);
+                    iFill.setAlpha(Math.round(255 * a));
+                    c.drawCircle(cx, cy, 12, iFill);
+                    c.restore();
+                }
             }
-            iPath.close();
-            iStroke.setMaskFilter(null);
-            iStroke.setStrokeWidth(SEAT_W * SEAT_K);
-            iStroke.setColor(0xFFFFFFFF);
-            iStroke.setAlpha(Math.round(.92f * 255 * a));
-            c.drawPath(iPath, iStroke);
-            iPath.reset();
-            iPath.moveTo(mx(x, SEAT_STRIP[0]), my(y, SEAT_STRIP[2]));
-            iPath.lineTo(mx(x, SEAT_STRIP[1]), my(y, SEAT_STRIP[2]));
-            glow(c, iPath, feetCol, SEAT_W * SEAT_K, a);
-        } else {   // both: split ring
-            android.graphics.RectF o = new android.graphics.RectF(x - 10.5f, y - 10.5f, x + 10.5f, y + 10.5f);
-            iPath.reset();
-            iPath.addArc(o, 189, 162);
-            glow(c, iPath, dashCol, 2.2f, a);
-            iPath.reset();
-            iPath.addArc(o, 9, 162);
-            glow(c, iPath, feetCol, 2.2f, a);
-            iFill.setMaskFilter(null);
-            iFill.setColor(0xFFFFFFFF);
-            iFill.setAlpha(Math.round(.85f * 255 * a));
-            c.drawCircle(x, y, 3, iFill);
         }
     }
 
-    private static float mx(float x, float px) {
-        return x + (px - SEAT_CX) * SEAT_K;
-    }
+    private final Paint iStroke = new Paint(Paint.ANTI_ALIAS_FLAG), iFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path iPath = new android.graphics.Path();
+    private final Paint seatP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private android.graphics.Bitmap seatMask;
 
-    private static float my(float y, float py) {
-        return y + (py - SEAT_CY) * SEAT_K;
-    }
-
-    private static float[] toward(float qx, float qy, float tx, float ty, float r) {
-        float dx = tx - qx, dy = ty - qy, l = (float) Math.hypot(dx, dy);
-        if (l < 1e-4f) return new float[]{qx, qy};
-        float rr = Math.min(r, l / 2);
-        return new float[]{qx + dx / l * rr, qy + dy / l * rr};
-    }
-
-    /** A coloured line with a soft glow of its own colour (as canvas shadowBlur 5 in the preview). */
-    private void glow(Canvas c, android.graphics.Path p, int col, float w, float a) {
-        iGlow.setStyle(Paint.Style.STROKE);
-        iGlow.setStrokeCap(Paint.Cap.ROUND);
-        iGlow.setStrokeJoin(Paint.Join.ROUND);
-        iGlow.setStrokeWidth(w);
-        iGlow.setMaskFilter(new android.graphics.BlurMaskFilter(5.6f, android.graphics.BlurMaskFilter.Blur.NORMAL));
-        iGlow.setColor(0xFF000000 | col);
-        iGlow.setAlpha(Math.round(255 * a));
-        c.drawPath(p, iGlow);
+    /** Zone icons, solid (watchOS-style tab bar, no labels): white; the selected one takes its zone's colour. Deska = Auris steering wheel. */
+    private void wheelIcon(Canvas c, float x, float y, int col, float a) {
+        int al = Math.round(Color.alpha(col) * a);
+        iStroke.setStyle(Paint.Style.STROKE);
+        iStroke.setStrokeJoin(Paint.Join.ROUND);
         iStroke.setMaskFilter(null);
-        iStroke.setStrokeWidth(w);
-        iStroke.setColor(0xFF000000 | col);
-        iStroke.setAlpha(Math.round(255 * a));
-        c.drawPath(p, iStroke);
+        iStroke.setColor(col);
+        iStroke.setAlpha(al);
+        iStroke.setStrokeWidth(3);
+        c.drawCircle(x, y, 12.5f, iStroke);   // rim
+        iFill.setMaskFilter(null);
+        iFill.setStyle(Paint.Style.FILL_AND_STROKE);
+        iFill.setStrokeJoin(Paint.Join.ROUND);
+        iFill.setStrokeWidth(1.6f);
+        iFill.setColor(col);
+        iFill.setAlpha(al);
+        poly(c, x, y, new float[]{-5.4f, -6.2f, 5.4f, -6.2f, 3.6f, 4.6f, -3.6f, 4.6f});           // hub (airbag), wider at the top
+        poly(c, x, y, new float[]{-5f, -1.4f, -12f, -.6f, -12f, 3.2f, -4.4f, 2.6f});               // side spokes
+        poly(c, x, y, new float[]{5f, -1.4f, 12f, -.6f, 12f, 3.2f, 4.4f, 2.6f});
+        poly(c, x, y, new float[]{-3.2f, 4f, 3.2f, 4f, 2.2f, 12f, -2.2f, 12f});                    // lower spoke
+        iFill.setStyle(Paint.Style.FILL);
+    }
+
+    private void poly(Canvas c, float x, float y, float[] p) {
+        iPath.reset();
+        iPath.moveTo(x + p[0], y + p[1]);
+        for (int i = 2; i < p.length; i += 2) iPath.lineTo(x + p[i], y + p[i + 1]);
+        iPath.close();
+        c.drawPath(iPath, iFill);
+    }
+
+    /** Nogi: Bobas' Auris seat (his drawing, as an alpha mask), tinted. */
+    private void seatIcon(Canvas c, float x, float y, int col, float a, float size) {
+        if (seatMask == null) seatMask = Skin.bitmap(getResources(), R.drawable.zone_seat);
+        if (seatMask == null) return;
+        seatP.setColorFilter(new android.graphics.PorterDuffColorFilter(col | 0xFF000000, android.graphics.PorterDuff.Mode.SRC_IN));
+        seatP.setAlpha(Math.round(Color.alpha(col) * a));
+        c.drawBitmap(seatMask, null, new android.graphics.RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), seatP);
     }
 
     private float downX;
