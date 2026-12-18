@@ -474,12 +474,19 @@ final class ColorWheel extends View {
         void at(float t);
     }
 
+    /** Double tap to white: a slow sine glide (cursor and lights together, like a synth's portamento). */
+    private static final android.view.animation.Interpolator SINE_IO = t -> (float) (-(Math.cos(Math.PI * t) - 1) / 2);
+
     private void tween(long ms, Step s) {
+        tween(ms, s, EASE);
+    }
+
+    private void tween(long ms, Step s, android.view.animation.Interpolator ip) {
         if (tw != null) tw.cancel();
         if (anim != null) anim.cancel();
         tw = ValueAnimator.ofFloat(0f, 1f);
         tw.setDuration(Anim.ms(ms));
-        tw.setInterpolator(EASE);
+        tw.setInterpolator(ip);
         tw.addUpdateListener(a -> {
             s.at((float) a.getAnimatedValue());
             invalidate();
@@ -517,21 +524,21 @@ final class ColorWheel extends View {
                     mLast = dbl ? 0 : now;
                     float[] q = clampDisc(dx, dy);
                     final float tt = dbl ? .5f : (q[1] + r) / (2 * r), tx = dbl ? 0 : q[0] / r, ft = wT, fx = wX;
-                    tween(dbl ? 420 : 360, t -> {
+                    tween(dbl ? 800 : 360, t -> {
                         wT = ft + (tt - ft) * t;
                         wX = fx + (tx - fx) * t;
                         if (listener != null) listener.onColor(whiteAt(wT), t >= 1);
-                    });
+                    }, dbl ? SINE_IO : EASE);
                     return true;
                 }
                 long now = e.getEventTime();
                 if (now - mLast < 300) {   // double tap: dead centre, perfect white
                     mLast = 0;
                     final float fs = sat;
-                    tween(420, t -> {
+                    tween(800, t -> {
                         sat = fs * (1 - t);
                         if (listener != null) listener.onColor(t >= 1 ? 0xFFFFFF : hsv(hue, sat), t >= 1);
-                    });
+                    }, SINE_IO);
                     return true;
                 }
                 mLast = now;

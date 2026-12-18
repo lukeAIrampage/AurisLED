@@ -1048,6 +1048,29 @@ final class ImperialPanel extends View {
     }
 
     private android.media.AudioTrack loopTrack;
+    /** Vader's breathing: start offset, and the quiet points between breaths in the loop (s), as in the preview. */
+    private static final float BR_OFF = .30f;
+    private static final float[] BR_B = {.36f, 2.34f, 6.34f, 8.31f, 12.30f, 14.28f, 18.27f, 20.25f};
+    private long loopT0;
+    private boolean loopEnding;
+    private final Runnable loopEnd = () -> {
+        loopEnding = false;
+        stopAct(1);
+    };
+
+    /** Switched off: the breath it is in (inhale or exhale) finishes, then it stops in the quiet. A press while it finishes stops it at once. */
+    private boolean breathOut() {
+        if (loopTrack == null || loopPcm == null || loopEnding) return false;
+        float L = loopPcm.length / 32000f, p = (BR_OFF + (android.os.SystemClock.uptimeMillis() - loopT0) / 1000f) % L, w = 1e9f;
+        for (float b : BR_B) for (float bb : new float[]{b, b + L}) {
+            float d = bb - p;
+            if (d > .05f && d < w) w = d;
+        }
+        if (w > 1e8f) return false;
+        loopEnding = true;
+        h.postDelayed(loopEnd, Math.round(w * 1000));
+        return true;
+    }
     private short[] loopPcm;
 
     private boolean startLoop() {
@@ -1076,7 +1099,10 @@ final class ImperialPanel extends View {
                     .build();
             loopTrack.write(loopPcm, 0, loopPcm.length);
             loopTrack.setLoopPoints(0, loopPcm.length, -1);
+            loopTrack.setPlaybackHeadPosition(Math.round(BR_OFF * 32000));   // just before the first inhale
             loopTrack.play();
+            loopT0 = android.os.SystemClock.uptimeMillis();
+            loopEnding = false;
             return true;
         } catch (Exception e) {
             loopTrack = null;
@@ -1089,6 +1115,10 @@ final class ImperialPanel extends View {
         if (i == 2) {
             empPending = false;
             empStop();
+        }
+        if (i == 1) {
+            h.removeCallbacks(loopEnd);
+            loopEnding = false;
         }
         if (i == 1 && loopTrack != null) {
             try {
@@ -1485,8 +1515,9 @@ final class ImperialPanel extends View {
                 } else if (tKind == T_BTN) {
                     btnPr[tIdx] = false;
                     if (up) {
-                        if (act[tIdx]) stopAct(tIdx);
-                        else startAct(tIdx);
+                        if (act[tIdx]) {
+                            if (!(tIdx == 1 && breathOut())) stopAct(tIdx);   // breathing: finishes its breath first
+                        } else startAct(tIdx);
                     }
                 } else if (tKind == T_GEAR && up) host.onGear();
                 else if (tKind == T_LOGO && up && SystemClock.uptimeMillis() - tDownT < 350 && Math.hypot(x - tX0, y - tY0d) < 10) {
