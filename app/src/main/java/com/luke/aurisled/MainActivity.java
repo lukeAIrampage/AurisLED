@@ -602,6 +602,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     root.postDelayed(dashWhite, 150);
                     root.postDelayed(doorsWhite, 650);
                 } else {
+                    holoDash = holoDoors = false;   // back to the zones' own colour and level
                     for (Zone z : zones) engine.setTarget(z);
                     ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
                 }
@@ -612,7 +613,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 // flip switches: the zone really goes dark / comes back (the doors go with the dash)
                 Zone z = zones.get(index);
                 engine.setPower(z.code, on);
-                if (z.code == Zone.DASH) ble.send("doors", Led.color(on ? dashRgb() : 0, Zone.DOORS));
+                if (z.code == Zone.DASH) {
+                    if (holoDoors && on) doorsWhite.run();
+                    else ble.send("doors", Led.color(on ? dashRgb() : 0, Zone.DOORS));
+                }
             }
         });
         imp.setAlpha(0f);
@@ -687,16 +691,33 @@ public class MainActivity extends Activity implements BleLed.Listener {
         });
     }
 
-    /** The transmission's LED colour: the pale blue of the brightness bars (sampled from the panel photo). */
-    private static final int HOLO_LED = 0xB9E8FF;
+    /** The transmission's LED colour: the Emperor's own hologram blue (sampled from his video: hue ~212°, soft), at 60 % of the set level. */
+    private static final int HOLO_LED = 0x8CC2FF;
+    private static final float HOLO_LEVEL = .6f;
+    /** While the Emperor talks the LEDs are his: the dash (and then the doors) stay blue whatever the strip does; feet stay red. */
+    private boolean holoDash, holoDoors;
+
+    private int holoPercent(Zone z) {
+        return Math.max(1, Math.round(z.brightness * HOLO_LEVEL));
+    }
+
+    /** Send a zone's target, respecting the transmission. */
+    private void target(Zone z) {
+        if (holoDash && z.code == Zone.DASH) engine.setTargetColorLevel(z, HOLO_LED, holoPercent(z));
+        else if (holoDash && z.code == Zone.FEET) engine.setTargetColor(z, 0xFF0000);
+        else engine.setTarget(z);
+        if (holoDoors && z.code == Zone.DASH) doorsWhite.run();
+    }
 
     private final Runnable dashWhite = () -> {
-        engine.setTargetColor(Zone.byCode(zones, Zone.DASH), HOLO_LED);
-        engine.setTargetColor(Zone.byCode(zones, Zone.FEET), 0xFF0000);
+        holoDash = true;
+        target(Zone.byCode(zones, Zone.DASH));
+        target(Zone.byCode(zones, Zone.FEET));
     };
     private final Runnable doorsWhite = () -> {
+        holoDoors = true;
         Zone dash = Zone.byCode(zones, Zone.DASH);
-        int k = engine.powered(Zone.DASH) ? dash.brightness : 0;
+        int k = engine.powered(Zone.DASH) ? holoPercent(dash) : 0;
         int c = HOLO_LED;
         ble.send("doors", Led.color(((c >> 16 & 255) * k / 100) << 16 | ((c >> 8 & 255) * k / 100) << 8 | (c & 255) * k / 100, Zone.DOORS));
     };
@@ -1022,7 +1043,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         SharedPreferences.Editor ed = done ? prefs.edit() : null;
         for (Zone z : targets()) {
             z.color = rgb;
-            engine.setTarget(z);
+            target(z);
             if (ed != null) ed.putInt("c_" + z.code, rgb);
         }
         if (ed != null) ed.apply();
@@ -1033,7 +1054,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         SharedPreferences.Editor ed = done ? prefs.edit() : null;
         for (Zone z : targets()) {
             z.brightness = percent;
-            engine.setTarget(z);
+            target(z);
             if (ed != null) ed.putInt("b_" + z.code, percent);
         }
         if (ed != null) ed.apply();
@@ -1064,7 +1085,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             int col = f.type == Favorite.GENERIC ? f.color() : f.colorFor(z.code);
             if (col < 0) continue;
             z.color = col;
-            engine.setTarget(z);
+            target(z);
             ed.putInt("c_" + z.code, col);
         }
         ed.apply();
