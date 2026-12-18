@@ -490,7 +490,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             c.scale(1, -1);
             c.scale(K, K);
             c.translate(m, m);
-            cards.drawLabels(c, LA);
+            cards.drawLabels(c, LA, Math.max(.001f, alphaOf(cards)));
             labNew = true;
         }
         mark(X0, Y0, X0 + W0, Y0 + H0);

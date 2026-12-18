@@ -24,7 +24,7 @@ final class ColorWheel extends View {
     private Listener listener;
     private final Paint base = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hues = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint white = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint whiteP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint knob = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint knobFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint innerShade = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -109,7 +109,7 @@ final class ColorWheel extends View {
         outerLine.setStyle(Paint.Style.STROKE);
         outerLine.setStrokeWidth(d);
         outerLine.setColor(0x1AFFFFFF);
-        white.setShader(new RadialGradient(cx, cy, r,
+        whiteP.setShader(new RadialGradient(cx, cy, r,
                 new int[]{0xFFFFFFFF, 0xEBFFFFFF, 0x00FFFFFF}, new float[]{0f, .15f, 1f}, Shader.TileMode.CLAMP));
     }
 
@@ -121,7 +121,7 @@ final class ColorWheel extends View {
         }
         c.drawCircle(cx, cy, r + 6 * d, base);
         c.drawCircle(cx, cy, r, hues);
-        c.drawCircle(cx, cy, r, white);
+        c.drawCircle(cx, cy, r, whiteP);
         c.drawCircle(cx, cy, r, innerShade);                 // colours sit slightly recessed
         c.drawCircle(cx, cy, r + 1 * d, rim);                // metallic rim, brighter at the top
         c.drawCircle(cx, cy, r + 6.5f * d, outerLine);       // faint outer edge of the dark ring
