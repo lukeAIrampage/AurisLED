@@ -108,6 +108,10 @@ final class FavoritesBar extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (Skin.modern) {
+            drawModern(c);
+            return;
+        }
         r.set(d / 2, ZoneCards.PAD_TOP_DP * d, getWidth() - d / 2, getHeight() - ZoneCards.PAD_BOTTOM_DP * d);
         boolean cb = Skin.carbon;
         if (cb) {
@@ -205,26 +209,149 @@ final class FavoritesBar extends View {
                 downSlot = slot;
                 longFired = false;
                 h.postDelayed(longPress, 600);
+                if (Skin.modern) pressDot(slot, true);
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (slot != downSlot) {
                     h.removeCallbacks(longPress);
                     downSlot = -1;
+                    if (Skin.modern) pressDot(-1, false);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
                 h.removeCallbacks(longPress);
+                if (Skin.modern) pressDot(-1, false);
                 if (!longFired && downSlot >= 0 && slot == downSlot && listener != null) {
                     if (isAdd(slot)) listener.onAdd();
-                    else listener.onPick(colors.get(slot));
+                    else {
+                        listener.onPick(colors.get(slot));
+                        if (Skin.modern) tapPop(slot);
+                    }
                 }
                 downSlot = -1;
                 return true;
             case MotionEvent.ACTION_CANCEL:
                 h.removeCallbacks(longPress);
+                if (Skin.modern) pressDot(-1, false);
                 downSlot = -1;
                 return true;
         }
         return false;
+    }
+
+    // ================================================================ MODERN
+    // The tray is one piece of glass (ModernGlass); the dots are 34 px glass beads on it, spaced evenly (space-around).
+    // A tapped preset springs back from the press and a soft ring leaves it.
+
+    private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG), mShadow = new Paint(Paint.ANTI_ALIAS_FLAG), mIn = new Paint(Paint.ANTI_ALIAS_FLAG),
+            mHi = new Paint(Paint.ANTI_ALIAS_FLAG), mPop = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path mClip = new android.graphics.Path();
+    private int pressed = -1;
+    private float pressK = 1f;                       // .92 while held (0.12 s)
+    private android.animation.ValueAnimator pressA;
+    private int popSlot = -1;
+    private float popT = 1f;                         // 0..1 over 520 ms
+    private android.animation.ValueAnimator popA;
+    private static final android.view.animation.PathInterpolator POP_E = new android.view.animation.PathInterpolator(.33f, 0f, .25f, 1f);
+    private static final android.view.animation.PathInterpolator RING_E = new android.view.animation.PathInterpolator(.2f, .6f, .3f, 1f);
+
+    private void pressDot(int slot, boolean down) {
+        if (pressA != null) pressA.cancel();
+        if (down) pressed = slot;
+        final float from = pressK, to = down && slot >= 0 ? .92f : 1f;
+        pressA = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        pressA.setDuration(120);
+        pressA.addUpdateListener(a -> {
+            pressK = from + (to - from) * (float) a.getAnimatedValue();
+            invalidate();
+        });
+        pressA.start();
+    }
+
+    private void tapPop(int slot) {
+        if (pressA != null) pressA.cancel();
+        pressK = 1f;
+        pressed = -1;
+        popSlot = slot;
+        if (popA != null) popA.cancel();
+        popT = 0f;
+        popA = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        popA.setDuration(Anim.ms(520));
+        popA.setInterpolator(new android.view.animation.LinearInterpolator());
+        popA.addUpdateListener(a -> {
+            popT = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        popA.start();
+    }
+
+    /** Scale of the popped dot: .9 → 1.08 (at 45 %) → 1 over 460 ms. */
+    private float popScale() {
+        float t = Math.min(1f, popT * 520f / 460f);
+        if (t >= 1f) return 1f;
+        if (t < .45f) return .9f + (1.08f - .9f) * POP_E.getInterpolation(t / .45f);
+        return 1.08f + (1f - 1.08f) * POP_E.getInterpolation((t - .45f) / .55f);
+    }
+
+    private void drawModern(Canvas c) {
+        float cy = getHeight() / 2f, rad = 17 * d;
+        for (int i = 0; i < slots(); i++) {
+            float cx = slotCenter(i);
+            float da = i < dotAlpha.length ? dotAlpha[i] : 1f;
+            if (da <= 0.004f) continue;
+            int layer = c.saveLayerAlpha(cx - rad * 1.7f, cy - rad * 1.7f, cx + rad * 1.7f, cy + rad * 1.7f, Math.round(255 * da));
+            float sc = 1f;
+            if (i == pressed) sc *= pressK;
+            if (i == popSlot && popT < 1f) sc *= popScale();
+            c.save();
+            c.scale(sc, sc, cx, cy);
+            // drop shadow: 0 4px 10px -4px #000
+            mShadow.setColor(0xFF000000);
+            mShadow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 8.2f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+            c.drawCircle(cx, cy + 4 * d, rad - 4 * d, mShadow);
+            // the colour (split: top = dash + doors, bottom = feet)
+            Favorite f = colors.get(i);
+            if (f.type == Favorite.GENERIC || zones == null || zones.size() < 2) {
+                mFill.setColor(0xFF000000 | f.color());
+                c.drawCircle(cx, cy, rad, mFill);
+            } else {
+                int top = f.colorFor(Zone.DASH), bottom = f.colorFor(Zone.FEET);
+                mFill.setColor(top < 0 ? 0xFF0A0C10 : 0xFF000000 | top);
+                c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 180, 180, true, mFill);
+                mFill.setColor(bottom < 0 ? 0xFF0A0C10 : 0xFF000000 | bottom);
+                c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, 0, 180, true, mFill);
+            }
+            // highlight: radial at 35 % / 30 %, #ffffff55 fading out at 45 % of the farthest corner
+            float hx = cx - rad + .35f * 2 * rad, hy = cy - rad + .30f * 2 * rad;
+            float far = (float) Math.hypot(cx + rad - hx, cy + rad - hy);
+            mHi.setShader(new RadialGradient(hx, hy, far * .45f, 0x55FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, rad, mHi);
+            // inset light at the top edge (0 1px 1px white .6) and a darker lower edge (0 -3px 6px black .25)
+            c.save();
+            mClip.reset();
+            mClip.addCircle(cx, cy, rad, android.graphics.Path.Direction.CW);
+            c.clipPath(mClip);
+            mIn.setStyle(Paint.Style.STROKE);
+            mIn.setStrokeWidth(6 * d);
+            mIn.setColor(0x99FFFFFF);
+            mIn.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(.5f, .5f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+            c.drawCircle(cx, cy + d, rad + 3 * d, mIn);
+            mIn.setStrokeWidth(20 * d);
+            mIn.setColor(0x40000000);
+            mIn.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 5.2f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+            c.drawCircle(cx, cy - 3 * d, rad + 10 * d, mIn);
+            c.restore();
+            c.restore();
+            // the ring that leaves a tapped preset: 1.5 px white .75, grows to 1.55×, fades out
+            if (i == popSlot && popT < 1f) {
+                float e = RING_E.getInterpolation(popT), k = 1f + .55f * e;
+                mPop.setStyle(Paint.Style.STROKE);
+                mPop.setStrokeWidth(1.5f * d * k);
+                mPop.setColor(0xFFFFFFFF);
+                mPop.setAlpha(Math.round(255 * .75f * .9f * (1f - e)));
+                c.drawCircle(cx, cy, (rad + .75f * d) * k, mPop);
+            }
+            c.restoreToCount(layer);
+        }
     }
 }

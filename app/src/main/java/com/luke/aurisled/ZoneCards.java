@@ -95,6 +95,7 @@ final class ZoneCards extends View {
         if (i == selected) return;
         prevSel = selected;
         selected = i;
+        if (Skin.modern) glideThumb();
         if (fader != null) fader.cancel();
         fader = ValueAnimator.ofFloat(0f, 1f);
         fader.setDuration(Anim.ms(550));
@@ -114,6 +115,7 @@ final class ZoneCards extends View {
         selected = i;
         prevSel = -99;
         fade = 1f;
+        putThumb();
         invalidate();
     }
 
@@ -182,6 +184,18 @@ final class ZoneCards extends View {
         if (count() == 0) return;
         if (Skin.carbon) {
             drawCarbon(c);
+            return;
+        }
+        if (Skin.modern) {   // MODERN: the glass (bar, thumb, labels) is drawn by ModernGlass under this view
+            if (!Skin.glassOk) {
+                c.save();
+                c.scale(d, d);
+                float[] la = new float[count() + 1];
+                for (int i = 0; i < count(); i++) la[i] = cardAlpha[i];
+                la[count()] = thumbAlpha();
+                drawLabels(c, la, 1f);
+                c.restore();
+            }
             return;
         }
         float w = cardW(), gap = 8 * d, rad = 16 * d, lift = 2 * d;
@@ -389,6 +403,7 @@ final class ZoneCards extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (Skin.modern) return modernTouch(e);
         if (e.getAction() == MotionEvent.ACTION_DOWN) return true;
         if (e.getAction() != MotionEvent.ACTION_UP || count() == 0) return false;
         float w = cardW(), gap = 8 * d;
@@ -396,5 +411,257 @@ final class ZoneCards extends View {
         if (i < 0 || i >= count()) return true;
         if (listener != null) listener.onSelect(i < zones.size() ? i : -1);
         return true;
+    }
+
+    // ================================================================ MODERN (liquid glass)
+    // One piece of glass holds the zones (a segmented control); one glass thumb slides under the chosen zone like liquid:
+    // the leading edge runs ahead, the trailing edge catches up. Drag it: it follows the finger, its width eases between
+    // the zones, and on release it glides into the nearest one. The labels are drawn into the glass (ModernGlass) so its lens magnifies them.
+
+    private static final float M_PAD = 5;     // the bar's padding (dp)
+    private float thL = -1, thR = -1, thP = 0;
+    private boolean thAnim, thDrag;
+    private ValueAnimator thVa;
+
+    private float mPad() {
+        return M_PAD * d;
+    }
+
+    private float mCardW() {
+        return (getWidth() - 2 * mPad()) / Math.max(1, count());
+    }
+
+    /** Index of the card on screen for a zone index (-1 = "Wszystkie", the last card). */
+    private int cardOf(int zoneIdx) {
+        return zoneIdx < 0 ? count() - 1 : zoneIdx;
+    }
+
+    private int zoneOf(int card) {
+        return card < zones.size() ? card : -1;
+    }
+
+    private void putThumb() {
+        if (count() == 0 || getWidth() == 0) return;
+        if (thVa != null) thVa.cancel();
+        thAnim = false;
+        int ci = cardOf(selected);
+        thL = mPad() + ci * mCardW();
+        thR = thL + mCardW();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        putThumb();
+    }
+
+    private static float ez(float x) {
+        return x <= 0 ? 0 : x >= 1 ? 1 : (float) (-(Math.cos(Math.PI * x) - 1) / 2);
+    }
+
+    /** One continuous gesture: both edges on the same soft ease-in-out, the front edge just slightly ahead (gentle stretch), no overshoot. */
+    private void glideThumb() {
+        if (count() == 0 || getWidth() == 0) return;
+        if (thL < 0 || !Anim.on) {
+            putThumb();
+            return;
+        }
+        int ci = cardOf(selected);
+        final float L1 = thL, R1 = thR, L2 = mPad() + ci * mCardW(), R2 = L2 + mCardW();
+        final boolean right = L2 > L1;
+        if (thVa != null) thVa.cancel();
+        thAnim = true;
+        thP = 0;
+        thVa = ValueAnimator.ofFloat(0f, 1f);
+        thVa.setDuration(540);
+        thVa.setInterpolator(new android.view.animation.LinearInterpolator());
+        thVa.addUpdateListener(a -> {
+            float t = (float) a.getAnimatedValue(), lead = ez(t / .88f), trail = ez((t - .12f) / .88f);
+            if (right) {
+                thR = R1 + (R2 - R1) * lead;
+                thL = L1 + (L2 - L1) * trail;
+            } else {
+                thL = L1 + (L2 - L1) * lead;
+                thR = R1 + (R2 - R1) * trail;
+            }
+            thP = t;
+            if (t >= 1) {
+                thL = L2;
+                thR = R2;
+                thAnim = false;
+            }
+        });
+        thVa.start();
+    }
+
+    /** The thumb in this view's pixels (left, top, right, bottom), or null outside MODERN. */
+    float[] thumbRect() {
+        if (!Skin.modern || count() == 0 || thL < 0) return null;
+        return new float[]{thL, mPad(), thR, getHeight() - mPad()};
+    }
+
+    /** The thumb comes in with the cards after the film. */
+    float thumbAlpha() {
+        int ci = cardOf(selected);
+        return ci >= 0 && ci < cardAlpha.length ? cardAlpha[ci] : 1f;
+    }
+
+    boolean thumbAnim() {
+        return thAnim;
+    }
+
+    boolean thumbDrag() {
+        return thDrag;
+    }
+
+    float thumbP() {
+        return thP;
+    }
+
+    float cardAlphaAt(int i) {
+        return i >= 0 && i < cardAlpha.length ? cardAlpha[i] : 1f;
+    }
+
+    private String name(int ci) {
+        int idx = zoneOf(ci);
+        return idx >= 0 ? zones.get(idx).name : "Wszystkie";
+    }
+
+    private String pctOf(int ci) {
+        int idx = zoneOf(ci);
+        if (idx >= 0) return zones.get(idx).brightness + "%";
+        for (Zone q : zones) if (q.brightness != zones.get(0).brightness) return "";
+        return zones.get(0).brightness + "%";   // 'Wszystkie': just the split dot, plus % when both zones share it
+    }
+
+    /** Everything the labels show: when it is unchanged the label texture is kept (no redraw, no upload). */
+    String labelSignature() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(selected).append('|').append(getWidth()).append('|');
+        for (int i = 0; i < count(); i++) sb.append(name(i)).append(pctOf(i)).append(',');
+        for (Zone z : zones) sb.append(z.color).append(',');
+        return sb.toString();
+    }
+
+    private final Paint mName = new Paint(Paint.ANTI_ALIAS_FLAG), mSmall = new Paint(Paint.ANTI_ALIAS_FLAG), mDiv = new Paint(), mDot = new Paint(Paint.ANTI_ALIAS_FLAG), mRing = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /**
+     * The zone labels as the preview draws them into its glass (dp units, origin = the bar's top-left):
+     * name (Inter 500 16), dot + percent (Inter 400 13), hairline dividers (hidden next to the selected zone).
+     * la = per card opacity, then the thumb's.
+     */
+    void drawLabels(Canvas c, float[] la, float barA) {
+        int n = count();
+        if (n == 0) return;
+        float W = getWidth() / d, H = getHeight() / d, cw = (W - 2 * M_PAD) / n;
+        int onI = cardOf(selected);
+        mName.setTypeface(Fonts.inter(getContext(), 500, 16));
+        mName.setTextSize(16);
+        mName.setLetterSpacing(-.012f);
+        mSmall.setTypeface(Fonts.inter(getContext(), 400, 13));
+        mSmall.setTextSize(13);
+        mRing.setStyle(Paint.Style.STROKE);
+        mRing.setStrokeWidth(1);
+        mRing.setColor(0x40FFFFFF);
+        float thumbA = Math.min(1f, la[n] / Math.max(.001f, barA));
+        int feet = Zone.byCode(zones, Zone.FEET).color, dash = Zone.byCode(zones, Zone.DASH).color;
+        Paint.FontMetrics fn = mName.getFontMetrics(), fs = mSmall.getFontMetrics();
+        for (int i = 0; i < n; i++) {
+            float x = M_PAD + i * cw, top = M_PAD, bot = H - M_PAD;
+            float ca = i < la.length ? la[i] : 1f;
+            if (ca <= .002f) continue;
+            if (i != 0 && i != onI && i - 1 != onI) {   // dividers
+                mDiv.setColor(0x1AFFFFFF);
+                mDiv.setAlpha(Math.round(0x1A * ca));
+                c.drawRect(x - .5f, top + 16, x + .5f, bot - 16, mDiv);
+            }
+            boolean on = i == onI;
+            float a = ca * (on ? .65f + .35f * thumbA : 1f);   // the selected label rises with its thumb
+            // name: line box 18.4 (16 × 1.15) from the card's top padding (8)
+            float lt = top + 8, asc = -fn.ascent, des = fn.descent;
+            mName.setColor(on ? 0xEDFFFFFF : 0x99FFFFFF);
+            mName.setAlpha(Math.round(((on ? .93f : .6f) * 255) * a));
+            c.drawText(name(i), x + 16, lt + (18.4f - (asc + des)) / 2 + asc, mName);
+            // dot + percent: a 13 px line at the bottom padding (8)
+            float st = bot - 8 - 13;
+            float dx = x + 16 + 5, dy = st + 6.5f, r = 5;
+            int zi = zoneOf(i), code = zi < 0 ? -1 : zones.get(zi).code;
+            int topC = code == Zone.FEET ? 0x0A0C10 : dash, botC = code == Zone.DASH ? 0x0A0C10 : feet;
+            mDot.setColor(0xFF000000 | topC);
+            mDot.setAlpha(Math.round(255 * ca));
+            c.drawArc(dx - r, dy - r, dx + r, dy + r, 180, 180, true, mDot);
+            mDot.setColor(0xFF000000 | botC);
+            mDot.setAlpha(Math.round(255 * ca));
+            c.drawArc(dx - r, dy - r, dx + r, dy + r, 0, 180, true, mDot);
+            mRing.setAlpha(Math.round(0x40 * ca));
+            c.drawCircle(dx, dy, r - .5f, mRing);
+            String p = pctOf(i);
+            if (!p.isEmpty()) {
+                float sa = -fs.ascent, sd = fs.descent;
+                mSmall.setColor(0xFFFFFFFF);
+                mSmall.setAlpha(Math.round(((on ? .55f : .4f) * 255) * ca));
+                c.drawText(p, x + 32, st + (13 - (sa + sd)) / 2 + sa, mSmall);
+            }
+        }
+    }
+
+    private float downX;
+    private boolean moved;
+    private long eatUntil;
+
+    private boolean modernTouch(MotionEvent e) {
+        int n = count();
+        if (n == 0) return false;
+        float cw = mCardW();
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = e.getX();
+                moved = false;
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                if (!moved && Math.abs(e.getX() - downX) / d < 6) return true;
+                if (!moved) {
+                    moved = true;
+                    if (thVa != null) thVa.cancel();
+                    thAnim = false;
+                    thDrag = true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                float x = e.getX(), w = cw;   // equal cards: the width stays the zone width
+                float lo = mPad(), hi = mPad() + n * cw;
+                float l = Math.max(lo, Math.min(hi - w, x - w / 2));
+                thL = l;
+                thR = l + w;
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                boolean was = moved;
+                moved = false;
+                thDrag = false;
+                if (was) {
+                    float mid = (thL + thR) / 2;
+                    int best = 0;
+                    float bd = 1e9f;
+                    for (int i = 0; i < n; i++) {
+                        float cx = mPad() + i * cw + cw / 2, dd = Math.abs(cx - mid);
+                        if (dd < bd) {
+                            bd = dd;
+                            best = i;
+                        }
+                    }
+                    int idx = zoneOf(best);
+                    if (idx != selected && listener != null) listener.onSelect(idx);
+                    else glideThumb();
+                    return true;
+                }
+                if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) return true;
+                int i = (int) ((e.getX() - mPad()) / cw);
+                if (i < 0 || i >= n) return true;
+                if (listener != null) listener.onSelect(zoneOf(i));
+                return true;
+            }
+        }
+        return false;
     }
 }

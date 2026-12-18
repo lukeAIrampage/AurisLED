@@ -18,6 +18,10 @@ final class Skin {
     }
 
     static boolean carbon;
+    /** MODERN (liquid glass) is the current skin: the base views draw only what rides on top of the glass. */
+    static boolean modern;
+    /** The glass renderer is up (GLES 2 compiled the shaders); without it the views draw a plain fallback. */
+    static volatile boolean glassOk;
 
     private static final java.util.HashMap<Integer, Bitmap> CACHE = new java.util.HashMap<>();
 

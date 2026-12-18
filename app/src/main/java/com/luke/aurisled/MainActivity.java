@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.Paint;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
@@ -36,13 +37,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private LightEngine engine;
     private EggView egg;
     private Backdrop backdrop;
+    private FrameLayout bgHost;   // the cabin under the UI: the plain backdrop, and over it the MODERN liquid glass
+    private ModernGlass glassGl;  // MODERN: background picture + glass pieces + zone labels (GLES 2)
+    private ModeSwitch wmode;     // MODERN: COLOUR / WHITE
     private CarView carView;
     private ZoneCards cards;
     private ColorWheel wheel;
     private BrightnessSlider slider;
     private FavoritesBar favBar;
     private TextView status;
-    private GradientDrawable statusDot;
+    private GlowDot statusDot;
     private FrameLayout root;
     private LinearLayout head, right;
     private FrameLayout wheelBox; // the wheel with the settings gear in its top-right corner
@@ -57,7 +61,91 @@ public class MainActivity extends Activity implements BleLed.Listener {
     private boolean firstStart = true;
 
     private View[] uiParts() {
-        return new View[]{backdrop, head, cards, right, wheelBox, favBar, slider};
+        return new View[]{bgHost, head, cards, right, wheelBox, favBar, slider};
+    }
+
+    /** Top-left of a view in the app's coordinates (layout only, no animation offsets). */
+    private float[] posIn(View v) {
+        float x = 0, y = 0;
+        for (View e = v; e != null && e != root; e = e.getParent() instanceof View ? (View) e.getParent() : null) {
+            x += e.getLeft();
+            y += e.getTop();
+        }
+        return new float[]{x, y};
+    }
+
+    /** MODERN: the wheel's centre sits on the car's centre line; the status sits halfway between the car and the zones. */
+    private void placeModern() {
+        if (carView == null || carView.getWidth() == 0) return;
+        android.graphics.RectF cr = new android.graphics.RectF();
+        carView.getCarRect(cr);
+        float[] cp = posIn(carView), wb = posIn(wheelBox), cd = posIn(cards);
+        float carMid = cp[1] + cr.centerY();
+        float ty = Skin.modern ? carMid - (wb[1] + wheelBox.getHeight() / 2f) : 0f;
+        if (Math.abs(wheel.getTranslationY() - ty) > .5f) wheel.setTranslationY(ty);
+        float mid = (cp[1] + cr.bottom + cd[1]) / 2f;
+        status.setX(Math.round(cd[0] + cards.getWidth() / 2f - status.getWidth() / 2f));
+        status.setY(Math.round(mid - status.getHeight() / 2f));
+        status.setVisibility(Skin.modern ? View.VISIBLE : View.INVISIBLE);
+        if (glassGl != null) glassGl.poke();
+    }
+
+    /** The status dot: a 7 px dot with a soft glow of its own colour (0 0 8px). */
+    static final class GlowDot extends android.graphics.drawable.Drawable {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float d;
+        private int color = 0xFFFFB020;
+
+        GlowDot(float density) {
+            d = density;
+        }
+
+        void setColor(int c) {
+            color = c;
+            invalidateSelf();
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return Math.round(7 * d);
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return Math.round(7 * d);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b = getBounds();
+            float cx = b.exactCenterX(), cy = b.exactCenterY(), r = 3.5f * d;
+            g.setColor(color);
+            g.setShader(new android.graphics.RadialGradient(cx, cy, r + 8 * d, new int[]{color, color & 0x00FFFFFF},
+                    new float[]{r / (r + 8 * d), 1f}, android.graphics.Shader.TileMode.CLAMP));
+            g.setAlpha(150);
+            c.drawCircle(cx, cy, r + 8 * d, g);
+            p.setColor(color);
+            c.drawCircle(cx, cy, r, p);
+        }
+
+        @Override
+        public void setAlpha(int a) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter cf) {
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (glassGl != null && Skin.modern) glassGl.peek(e);   // the glass lights up under the finger
+        return super.dispatchTouchEvent(e);
     }
 
     @Override
@@ -94,6 +182,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         int bg0 = prefs.getInt("bg", Backdrop.REGULAR);
         if (bg0 == Backdrop.CARBON || bg0 == Backdrop.LEATHER) prefs.edit().putInt("bg", Backdrop.IMPERIAL).apply();
         Skin.carbon = Backdrop.carbonLook(prefs.getInt("bg", Backdrop.REGULAR));
+        Skin.modern = prefs.getInt("bg", Backdrop.REGULAR) == Backdrop.REGULAR;
         buildUi();
         blackout = new View(this);
         blackout.setBackgroundColor(0xFF000000);
@@ -168,11 +257,17 @@ public class MainActivity extends Activity implements BleLed.Listener {
         root.setBackgroundColor(0xFF000000);
         backdrop = new Backdrop(this);
         backdrop.setMode(prefs.getInt("bg", Backdrop.REGULAR), false);
-        root.addView(backdrop, new FrameLayout.LayoutParams(MATCH, MATCH));
+        bgHost = new FrameLayout(this);
+        bgHost.addView(backdrop, new FrameLayout.LayoutParams(MATCH, MATCH));
+        glassGl = new ModernGlass(this);
+        glassGl.setVisibility(Skin.modern ? View.VISIBLE : View.GONE);
+        bgHost.addView(glassGl, new FrameLayout.LayoutParams(MATCH, MATCH));
+        root.addView(bgHost, new FrameLayout.LayoutParams(MATCH, MATCH));
 
+        // MODERN spacing system (as the preview): 20 px outer margin on every side, 12 px between every block
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(12), dp(10), dp(12), dp(4));
+        row.setPadding(dp(20), dp(20), dp(20), dp(20));
         row.setClipChildren(false);
         row.setClipToPadding(false);
         root.addView(row, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -182,33 +277,35 @@ public class MainActivity extends Activity implements BleLed.Listener {
         left.setOrientation(LinearLayout.VERTICAL);
         left.setClipChildren(false);
         left.setClipToPadding(false);
-        row.addView(left, new LinearLayout.LayoutParams(0, MATCH, 0.40f));
+        row.addView(left, new LinearLayout.LayoutParams(0, MATCH, 325.2f));   // 325.2 : 475.8 of the 853 px screen
 
         head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(4), 0, dp(4), 0);
-        left.addView(head, new LinearLayout.LayoutParams(MATCH, dp(30)));
+        head.setPadding(0, 0, 0, 0);
+        left.addView(head, new LinearLayout.LayoutParams(MATCH, dp(32)));
 
         android.widget.ImageView logo = new android.widget.ImageView(this);
         logo.setImageResource(R.mipmap.ic_launcher); // the app icon, in front of the title
         logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(dp(32), dp(32));
         llp.rightMargin = dp(10);
-        head.setClipChildren(false); // 32dp icon in the 30dp header row (header height drives the car's position)
+        head.setClipChildren(false);
         head.addView(logo, llp);
 
         TextView brand = new TextView(this);
         brand.setText("Auris");
         brand.setTextColor(0xFFFFFFFF);
-        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-        brand.setTypeface(Fonts.semibold(this));
+        brand.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
+        brand.setTypeface(Fonts.inter(this, 600, 19));
+        brand.setLetterSpacing(-.015f);
         head.addView(brand, new LinearLayout.LayoutParams(WRAP, WRAP));
         TextView brand2 = new TextView(this);
         brand2.setText("LED");
-        brand2.setTextColor(0xFF8F99A6);
-        brand2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
-        brand2.setTypeface(Fonts.regular(this));
+        brand2.setTextColor(0x80FFFFFF);
+        brand2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
+        brand2.setTypeface(Fonts.inter(this, 400, 19));
+        brand2.setLetterSpacing(-.015f);
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, WRAP, 1f);
         b2.leftMargin = dp(5);
         head.addView(brand2, b2);
@@ -218,15 +315,15 @@ public class MainActivity extends Activity implements BleLed.Listener {
         brand.setOnClickListener(about);
         brand2.setOnClickListener(about);
 
+        // MODERN: the status sits between the car and the zones (car + LEDs connected), placed after layout
         status = new TextView(this);
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        status.setTextColor(0xB0FFFFFF);
-        status.setTypeface(Fonts.medium(this));
+        status.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        status.setTextColor(0x9EFFFFFF);
+        status.setTypeface(Fonts.inter(this, 500, 13));
         status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(0, dp(4), 0, dp(4)); // plain status line, not a button
-        statusDot = new GradientDrawable();
-        statusDot.setShape(GradientDrawable.OVAL);
-        statusDot.setSize(dp(7), dp(7));
+        status.setIncludeFontPadding(false);
+        status.setPadding(dp(10), dp(10), dp(10), dp(10)); // room for the dot's glow
+        statusDot = new GlowDot(getResources().getDisplayMetrics().density);
         statusDot.setColor(0xFFFFB020);
         status.setCompoundDrawablesRelativeWithIntrinsicBounds(statusDot, null, null, null);
         status.setCompoundDrawablePadding(dp(6));
@@ -237,7 +334,6 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 else askPermissions();
             }
         });
-        head.addView(status, new LinearLayout.LayoutParams(WRAP, WRAP));
 
         carView = new CarView(this);
         carView.setZones(zones);
@@ -257,16 +353,15 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 select(index);
             }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(96));
-        clp.leftMargin = -dp(20);  // the cards view has its own side padding for the glow
-        clp.rightMargin = -dp(20);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(MATCH, dp(66));
+        clp.topMargin = dp(12);
         left.addView(cards, clp);
 
         // ---- right: wheel + favorites | brightness
         right = new LinearLayout(this);
         right.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, MATCH, 0.60f);
-        rlp.leftMargin = dp(14);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0, MATCH, 475.8f);
+        rlp.leftMargin = dp(12);
         row.addView(right, rlp);
 
         LinearLayout col = new LinearLayout(this);
@@ -289,7 +384,19 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 openSettings();
             }
         });
-        wheelBox.addView(gear, new FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP | Gravity.END));
+        wheelBox.addView(gear, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END));
+        // MODERN: COLOUR / WHITE switch, same size and line as the gear, left-aligned with the presets
+        wmode = new ModeSwitch(this);
+        wmode.setListener(w -> {
+            prefs.edit().putBoolean("pick_white", w).apply();
+            wheel.setWhite(w, true);
+            glassGl.poke();
+        });
+        wheelBox.addView(wmode, new FrameLayout.LayoutParams(dp(84), dp(44), Gravity.TOP | Gravity.START));
+        boolean pw = prefs.getBoolean("pick_white", false);
+        wmode.setWhite(pw);
+        wheel.initWhite(pw);
+        wheelBox.setClipChildren(false);
         col.addView(wheelBox, new LinearLayout.LayoutParams(MATCH, 0, 1f));
 
         favBar = new FavoritesBar(this);
@@ -315,7 +422,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 showFavMenu(slot, centerX);
             }
         });
-        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(96)); // same height as the zone cards row
+        LinearLayout.LayoutParams flp = new LinearLayout.LayoutParams(MATCH, dp(66)); // same height as the zone bar
+        flp.topMargin = dp(12);
         col.addView(favBar, flp);
 
         slider = new BrightnessSlider(this);
@@ -328,6 +436,18 @@ public class MainActivity extends Activity implements BleLed.Listener {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(78), MATCH);
         slp.leftMargin = dp(12);
         right.addView(slider, slp);
+        right.setClipChildren(false);
+        col.setClipChildren(false);
+
+        // the status line rides over the left column (absolute, so the car's layout never moves)
+        root.addView(status, new FrameLayout.LayoutParams(WRAP, WRAP));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> placeModern());
+        root.getViewTreeObserver().addOnPreDrawListener(() -> {   // the status fades with the header
+            if (status.getAlpha() != head.getAlpha()) status.setAlpha(head.getAlpha());
+            return true;
+        });
+        glassGl.bind(root, cards, favBar, slider, wmode, gear, wheel, cards, carView);
+        glassGl.glow(zones.get(0).color, zones.get(zones.size() - 1).color);
 
         // CARBON: glass over the round screen in the background (274,321 r171 px in the 1280x720 file = 182.7,180 dp here)
         glass = new Skin.Glass(this);
@@ -626,6 +746,19 @@ public class MainActivity extends Activity implements BleLed.Listener {
                 if (zones.get(i).code == Zone.DASH) ble.send("doors", Led.color(on ? dashRgb() : 0, Zone.DOORS));
             }
         }
+        boolean wasModern = Skin.modern;
+        Skin.modern = m == Backdrop.REGULAR;
+        if (wasModern != Skin.modern) {
+            glassGl.setVisibility(Skin.modern ? View.VISIBLE : View.GONE);
+            wheel.refreshSkin();
+            slider.invalidate();
+            cards.setSelectedNow(selected);
+            favBar.invalidate();
+            gear.invalidate();
+        }
+        wmode.setVisibility(Skin.modern ? View.VISIBLE : View.GONE);
+        placeModern();
+        if (Skin.modern) glassGl.run();
         boolean was = Skin.carbon;
         Skin.carbon = Backdrop.carbonLook(m);
         if (was != Skin.carbon) {
@@ -801,8 +934,16 @@ public class MainActivity extends Activity implements BleLed.Listener {
         carView.setSelected(selected);
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
+        glassMirror();
         if (auris != null) auris.sync(true);
         if (imp != null) imp.sync();
+    }
+
+    /** MODERN: the glass follows the zone colours (glow) and redraws its labels. */
+    private void glassMirror() {
+        if (glassGl == null) return;
+        glassGl.glow(zones.get(0).color, zones.get(zones.size() - 1).color);
+        glassGl.poke();
     }
 
     private Zone currentZone() {
@@ -831,6 +972,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         carView.invalidate(); // brightness / colour changed: the lights in the drawing follow
         cards.setSelected(selected);
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
+        glassMirror();
         if (auris != null) auris.sync(true);
         if (imp != null) imp.sync();
     }
@@ -887,11 +1029,13 @@ public class MainActivity extends Activity implements BleLed.Listener {
         ed.apply();
         // favourites: the knob lands at once (the LEDs do the fading)
         Zone z = currentZone();
-        wheel.setColor(z.color);
+        if (Skin.modern) wheel.animateTo(z.color);   // MODERN: the cursor glides to the new colour (like the LEDs fade)
+        else wheel.setColor(z.color);
         slider.setTint(z.color);
         carView.invalidate();
         cards.invalidate();
         backdrop.setColors(zones.get(0).color, zones.get(zones.size() - 1).color);
+        glassMirror();
         if (auris != null) auris.sync(true);
         if (imp != null) imp.sync();
     }

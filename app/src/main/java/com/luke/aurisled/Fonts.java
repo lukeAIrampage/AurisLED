@@ -26,6 +26,27 @@ final class Fonts {
         return semibold;
     }
 
+    private static final java.util.HashMap<String, Typeface> INTER = new java.util.HashMap<>();
+
+    /** Inter (bundled at build time as assets/inter.ttf, variable: weight + optical size), the MODERN skin's type, as in the preview. */
+    static Typeface inter(Context c, int weight, float size) {
+        String k = weight + "/" + Math.round(size);
+        Typeface t = INTER.get(k);
+        if (t != null) return t;
+        try {
+            InputStream in = c.getAssets().open("inter.ttf");
+            in.close();
+            t = new Typeface.Builder(c.getAssets(), "inter.ttf")
+                    .setFontVariationSettings("'wght' " + weight + ", 'opsz' " + Math.max(14, Math.min(32, Math.round(size))))
+                    .build();
+        } catch (Exception e) {
+            t = null;
+        }
+        if (t == null) t = Typeface.create(weight >= 500 ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL);
+        INTER.put(k, t);
+        return t;
+    }
+
     private static Typeface load(Context c, int weight, Typeface fallback) {
         try {
             InputStream in = c.getAssets().open("outfit.ttf");

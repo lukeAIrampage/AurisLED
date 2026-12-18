@@ -97,6 +97,13 @@ final class Settings {
 
         @Override
         protected void onDraw(Canvas c) {
+            if (Skin.modern) {   // MODERN: the glass button (ModernGlass) swells under the finger; the icon is 30 of 40
+                c.save();
+                c.scale(.75f, .75f, getWidth() / 2f, getHeight() / 2f);
+                c.drawPath(path, p);
+                c.restore();
+                return;
+            }
             if (down) c.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f, bg);
             c.drawPath(path, p);
         }

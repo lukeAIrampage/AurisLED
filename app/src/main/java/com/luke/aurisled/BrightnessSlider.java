@@ -93,6 +93,10 @@ final class BrightnessSlider extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (Skin.modern) {
+            drawModern(c);
+            return;
+        }
         float inset = 12 * d; // room for the glow
         boolean cb = Skin.carbon;
         if (cb) rect.set(12.3f * d, 13.2f * d, getWidth() - 11.5f * d, getHeight() - 11.5f * d); // inside the chrome frame
@@ -156,7 +160,7 @@ final class BrightnessSlider extends View {
         final float from = shown;
         follow = ValueAnimator.ofFloat(0f, 1f);
         follow.setDuration(Anim.ms(ms));
-        follow.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
+        follow.setInterpolator(Skin.modern && ms >= 400 ? new PathInterpolator(.65f, 0f, .35f, 1f) : new PathInterpolator(0.4f, 0f, 0.2f, 1f));
         follow.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
             @Override
             public void onAnimationUpdate(ValueAnimator a) {
@@ -182,7 +186,7 @@ final class BrightnessSlider extends View {
             // tap: glide the bar to the new level
             moved = false;
             value = v;
-            easeShownTo(v, 420);
+            easeShownTo(v, 420);   // MODERN: the same 420 ms, on the tap curve
             if (listener != null) listener.onBrightness(value, false);
             return true;
         }
@@ -207,5 +211,87 @@ final class BrightnessSlider extends View {
         }
         if (listener != null) listener.onBrightness(value, done);
         return true;
+    }
+
+    // ================================================================ MODERN
+    // The bar is a capsule of glass (ModernGlass, radius 39); this draws the fill (lit from inside by the zone colour),
+    // the percent and the sun.
+    private final Paint mFill = new Paint(Paint.ANTI_ALIAS_FLAG), mGlow = new Paint(Paint.ANTI_ALIAS_FLAG), mLine = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path mp = new android.graphics.Path(), mq = new android.graphics.Path(), mClip = new android.graphics.Path();
+
+    private static int mix(int a, int b, float k) {   // k of a, the rest b (sRGB), like CSS color-mix
+        int r = Math.round((a >> 16 & 255) * k + (b >> 16 & 255) * (1 - k)), g = Math.round((a >> 8 & 255) * k + (b >> 8 & 255) * (1 - k)),
+                bl = Math.round((a & 255) * k + (b & 255) * (1 - k));
+        return r << 16 | g << 8 | bl;
+    }
+
+    private void drawModern(Canvas c) {
+        float W = getWidth(), H = getHeight(), rad = 39 * d;
+        rect.set(0, 0, W, H);
+        mClip.reset();
+        mClip.addRoundRect(rect, rad, rad, android.graphics.Path.Direction.CW);
+        c.save();
+        c.clipPath(mClip);   // overflow: hidden
+        float minH = 56 * d;
+        float h = minH + (H - minH) * Math.max(0f, Math.min(1f, (shown - 1f) / 99f));
+        fr.set(0, H - h, W, H);
+        int fc = tint & 0xFFFFFF;
+        int layer = c.saveLayerAlpha(rect, Math.round(255 * .92f));
+        // outer glow: 0 0 34px -6px, the colour at 70 %
+        mGlow.setColor(0xB3000000 | fc);
+        mGlow.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 29f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+        android.graphics.RectF g = new android.graphics.RectF(fr.left + 6 * d, fr.top + 6 * d, fr.right - 6 * d, fr.bottom - 6 * d);
+        c.drawRoundRect(g, Math.max(0, rad - 6 * d), Math.max(0, rad - 6 * d), mGlow);
+        // the fill: brighter at the top, the colour, deeper at the bottom
+        mFill.setShader(new LinearGradient(0, fr.top, 0, fr.bottom, new int[]{0xFF000000 | mix(fc, 0xFFFFFF, .78f), 0xFF000000 | fc, 0xFF000000 | mix(fc, 0, .62f)},
+                new float[]{0f, .32f, 1f}, Shader.TileMode.CLAMP));
+        c.drawRoundRect(fr, rad, rad, mFill);
+        mFill.setShader(null);
+        // inside the fill: a soft white glow from its edges (inset 0 0 18px .12) and a bright line along the top (inset 0 1px 0 .55)
+        mp.reset();
+        mp.addRoundRect(fr, rad, rad, android.graphics.Path.Direction.CW);
+        c.save();
+        c.clipPath(mp);
+        mLine.setStyle(Paint.Style.STROKE);
+        mLine.setStrokeWidth(40 * d);
+        mLine.setColor(0x1FFFFFFF);
+        mLine.setMaskFilter(new android.graphics.BlurMaskFilter(Math.max(1, 15f * d), android.graphics.BlurMaskFilter.Blur.NORMAL));
+        android.graphics.RectF o = new android.graphics.RectF(fr.left - 20 * d, fr.top - 20 * d, fr.right + 20 * d, fr.bottom + 20 * d);
+        c.drawRoundRect(o, rad + 20 * d, rad + 20 * d, mLine);
+        mLine.setMaskFilter(null);
+        mq.reset();
+        android.graphics.RectF sh = new android.graphics.RectF(fr.left, fr.top + d, fr.right, fr.bottom + d);
+        mq.addRoundRect(sh, rad, rad, android.graphics.Path.Direction.CW);
+        android.graphics.Path edge = new android.graphics.Path(mp);
+        edge.op(mq, android.graphics.Path.Op.DIFFERENCE);
+        mLine.setStyle(Paint.Style.FILL);
+        mLine.setColor(0x8CFFFFFF);
+        c.drawPath(edge, mLine);
+        c.restore();
+        c.restoreToCount(layer);
+        c.restore();
+
+        int lum = (int) (0.3 * ((fc >> 16) & 0xFF) + 0.59 * ((fc >> 8) & 0xFF) + 0.11 * (fc & 0xFF));
+        boolean light = lum > 150;
+        // percent: Inter 600 18, top 16
+        text.setTypeface(Fonts.inter(getContext(), 600, 18));
+        text.setTextSize(18 * d);
+        text.setLetterSpacing(-.02f);
+        text.setColor(shown > 88 && light ? 0xFF0D1014 : 0xFFFFFFFF);
+        text.setShadowLayer(5.2f * d, 0, d, 0x40000000);
+        Paint.FontMetrics fm = text.getFontMetrics();
+        c.drawText(Math.round(shown) + "%", W / 2f, 16 * d - fm.ascent, text);
+        text.clearShadowLayer();
+        // the sun, 24 px at the bottom (16 from the edge)
+        icon.setColor(light ? 0xCC0D1014 : 0xCCFFFFFF);
+        icon.setStrokeWidth(2 * d);
+        float sx = W / 2f, sy = H - 28 * d;
+        c.drawCircle(sx, sy, 4 * d, icon);
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 4 * i;
+            float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+            float r0 = (i % 2 == 0 ? 8f : 8.06f) * d, r1 = (i % 2 == 0 ? 10f : 10.04f) * d;
+            c.drawLine(sx + cos * r0, sy + sin * r0, sx + cos * r1, sy + sin * r1, icon);
+        }
     }
 }
