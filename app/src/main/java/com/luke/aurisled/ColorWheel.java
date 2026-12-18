@@ -276,7 +276,7 @@ final class ColorWheel extends View {
         return ((15 - a) % 360 + 360) % 360;
     }
 
-    private static final float[][] WHC = {{0, 200, 218, 255}, {.5f, 255, 255, 255}, {1, 255, 178, 96}};
+    private static final float[][] WHC = {{0, 178, 204, 255}, {.5f, 255, 245, 230}, {1, 255, 165, 45}};   // calibrated for RGB strips (their full white leans blue): colder top, centre a touch warm, warmer yellow bottom
 
     static int whiteAt(float t) {
         t = Math.max(0, Math.min(1, t));
