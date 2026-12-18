@@ -471,26 +471,22 @@ final class ZoneCards extends View {
         }
         int ci = cardOf(selected);
         final float L1 = thL, R1 = thR, L2 = mPad() + ci * mCardW(), R2 = L2 + mCardW();
-        final boolean right = L2 > L1;
+        final float c1 = (L1 + R1) / 2, c2 = (L2 + R2) / 2, w1 = R1 - L1, w2 = R2 - L2, dist = Math.abs(c2 - c1) / d;
         if (thVa != null) thVa.cancel();
         thAnim = true;
         thP = 0;
-        thVa = ValueAnimator.ofFloat(0f, 1f);
         rel = relNext;
-        final boolean r0 = rel;
-        thVa.setDuration(r0 ? 440 : 620);
+        thVa = ValueAnimator.ofFloat(0f, 1f);
+        thVa.setDuration(Math.round(Math.min(560, 380 + dist * .5f)));
         thVa.setInterpolator(new android.view.animation.LinearInterpolator());
+        // the pill turns to glass, slides (stretched along the move, squeezed in height by its speed), turns flat again at its new place
         thVa.addUpdateListener(a -> {
-            float t = (float) a.getAnimatedValue(), tt = r0 ? t : Math.min(1f, t / .55f), gap = r0 ? .06f : .12f;   // tap: travel in the first 55 %, lifted, then settle; after a drag: one slide
-            float lead = ez(tt / (1 - gap)), trail = ez((tt - gap) / (1 - gap));
-            thSq = r0 ? 1.2f * (float) Math.sin(Math.PI * t) : 0;
-            if (right) {
-                thR = R1 + (R2 - R1) * lead;
-                thL = L1 + (L2 - L1) * trail;
-            } else {
-                thL = L1 + (L2 - L1) * lead;
-                thR = R1 + (R2 - R1) * trail;
-            }
+            float t = (float) a.getAnimatedValue(), e = ez(t), v = (float) Math.sin(Math.PI * t);
+            float c = c1 + (c2 - c1) * e, w = w1 + (w2 - w1) * e;
+            float st = Math.min(12, dist * .07f) * v * d;
+            thSq = Math.min(3, dist * .02f) * v;
+            thL = c - w / 2 - st;
+            thR = c + w / 2 + st;
             thP = t;
             if (t >= 1) {
                 thL = L2;
@@ -529,10 +525,8 @@ final class ZoneCards extends View {
     /** How far the lens is lifted during a glide: up fast, up while it travels, then it settles (as iOS). */
     float thumbLift() {
         float p = Math.max(0, Math.min(1, thP));
-        if (rel) return 1 - sst(p);
-        if (p < .12f) return sst(p / .12f);
-        if (p < .62f) return 1;
-        return 1 - sst((p - .62f) / .38f);
+        if (p > .72f) return 1 - sst((p - .72f) / .28f);   // glass in -> slide -> flat
+        return rel ? 1 : sst(Math.min(1, p / .14f));
     }
 
     private static float sst(float x) {

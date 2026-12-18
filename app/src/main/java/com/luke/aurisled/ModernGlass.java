@@ -36,7 +36,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
 
     /** The preview's material constants (G). */
     static final float SOFT = 3.2f, THICK = 26, IOR = 1.5f, BEVEL = 18, FROST = .55f, BLUR = 2.4f, SAT = 1.6f, TINT = .16f, CA = .08f,
-            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.12f, LENS_THICK = 15, LENS_CA = .14f;
+            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.05f, LENS_THICK = 15, LENS_CA = .14f;
 
     /** Background picture under the glass (an image file, resized for the screen). Teal silk turned 180° = the default. */
     static final int BG_RES = R.drawable.mbg_teal_r1b;
@@ -538,7 +538,8 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         f.L = L;
         f.lensOn = L > .003f && SEL[5] > 0;
         // the lifted lens is bigger than the bar (it overhangs it a little, as iOS) and magnifies what is under it
-        float lf = Math.max(0, Math.min(1, lift.x)), grow = 9 * lf, lhh = SEL[3] + grow, lhw = SEL[2] + grow * .8f;
+        float lf = Math.max(0, Math.min(1, lift.x)), grow = 0,   // no lift: the pill turns to glass at its own size
+                lhh = SEL[3] + grow, lhw = SEL[2] + grow * .8f;
         float lcx = Math.max(U[0] - U[2] + lhw - 7, Math.min(U[0] + U[2] - lhw + 7, SEL[0]));
         f.lens[0] = lcx;
         f.lens[1] = U[1];
