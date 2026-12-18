@@ -78,7 +78,7 @@ final class BrightnessSlider extends View {
             public void onAnimationUpdate(ValueAnimator a) {
                 float t = (float) a.getAnimatedValue();
                 shown = fromV + (target - fromV) * t;
-                tint = ((Integer) ev.evaluate(t, fromC, toC)) & 0xFFFFFF;
+                tint = OkColor.mix(fromC, toC, t);   // through OKLCH: no muddy middle between opposite colours
                 invalidate();
             }
         });
