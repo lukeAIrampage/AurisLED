@@ -458,6 +458,11 @@ final class ZoneCards extends View {
         putThumb();
     }
 
+    /** strong ease in + ease out (quart) for the pill's slide */
+    private static float ezq(float x) {
+        return x <= 0 ? 0 : x >= 1 ? 1 : x < .5f ? 8 * x * x * x * x : 1 - (float) Math.pow(-2 * x + 2, 4) / 2;
+    }
+
     private static float ez(float x) {
         return x <= 0 ? 0 : x >= 1 ? 1 : (float) (-(Math.cos(Math.PI * x) - 1) / 2);
     }
@@ -477,11 +482,11 @@ final class ZoneCards extends View {
         thP = 0;
         rel = relNext;
         thVa = ValueAnimator.ofFloat(0f, 1f);
-        thVa.setDuration(Math.round(Math.min(560, 380 + dist * .5f)));
+        thVa.setDuration(Math.round(Math.min(760, 520 + dist * .6f)));
         thVa.setInterpolator(new android.view.animation.LinearInterpolator());
         // the pill turns to glass, slides (stretched along the move, squeezed in height by its speed), turns flat again at its new place
         thVa.addUpdateListener(a -> {
-            float t = (float) a.getAnimatedValue(), e = ez(t), v = (float) Math.sin(Math.PI * t);
+            float t = (float) a.getAnimatedValue(), e = ezq(t), v = (float) Math.sin(Math.PI * e);
             float c = c1 + (c2 - c1) * e, w = w1 + (w2 - w1) * e;
             float st = Math.min(12, dist * .07f) * v * d;
             thSq = Math.min(3, dist * .02f) * v;
@@ -525,8 +530,8 @@ final class ZoneCards extends View {
     /** How far the lens is lifted during a glide: up fast, up while it travels, then it settles (as iOS). */
     float thumbLift() {
         float p = Math.max(0, Math.min(1, thP));
-        if (p > .72f) return 1 - sst((p - .72f) / .28f);   // glass in -> slide -> flat
-        return rel ? 1 : sst(Math.min(1, p / .14f));
+        if (p > .45f) return 1 - (float) (-(Math.cos(Math.PI * (p - .45f) / .55f) - 1) / 2);   // glass -> flat: a long soft fade over the second half
+        return rel ? 1 : sst(Math.min(1, p / .12f));
     }
 
     private static float sst(float x) {

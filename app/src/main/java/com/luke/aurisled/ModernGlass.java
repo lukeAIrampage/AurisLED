@@ -546,7 +546,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         f.lens[2] = Math.max(1, lhw);
         f.lens[3] = Math.max(1, lhh);
         f.lens[4] = Math.min(lhw, lhh);
-        f.lens[5] = Math.min(1, L * 4) * (SEL[5] > 0 ? 1 : 0);   // the lens is solid glass almost at once; its size and zoom follow the lift
+        f.lens[5] = Math.min(1, L) * (SEL[5] > 0 ? 1 : 0);   // glass fades with the lift (long, soft)   // the lens is solid glass almost at once; its size and zoom follow the lift
         f.lens[6] = 1 + (LENS_MAG - 1) * Math.min(1, L);
         f.geo = geoDirty;
         geoDirty = false;
