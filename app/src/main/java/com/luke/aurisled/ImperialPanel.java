@@ -201,7 +201,7 @@ final class ImperialPanel extends View {
         glassB = bmp("imp_holo_glass");
         vidP.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
         {   // the clip a little brighter (x1.35) with a touch more contrast (x1.06)
-            float k = 1.35f * 1.06f, o = 255 * 1.35f * (-0.03f);
+            float k = 1.175f * 1.03f, o = 255 * 1.175f * (-0.015f);   // the boost on the Emperor, half of what it was
             vidP.setColorFilter(new ColorMatrixColorFilter(new ColorMatrix(new float[]{k, 0, 0, 0, o, 0, k, 0, 0, o, 0, 0, k, 0, o, 0, 0, 0, 1, 0})));
         }
         noise = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
