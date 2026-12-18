@@ -84,11 +84,12 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
     /** Something under the glass changed (labels, selection, layout): look again for a while. */
     /** The background's breath: still, except for ~1.8 s after a zone / colour / brightness change (then the same still pose). */
     private static final long BG_DUR = 1800;
+    static final boolean WAVE = false;   // the breath is off: too much for the radio's chip (the silk stays still)
     private long bgT0 = -1;
     private float bgT = 0;
 
     void wave() {
-        if (bgT0 < 0) {
+        if (WAVE && bgT0 < 0) {
             bgT0 = SystemClock.uptimeMillis();
             dirty = true;
             run();
@@ -136,6 +137,9 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
     private float[] LA = new float[0];
     private float[] GA, GB, GA0, GB0;
     private boolean dirty = true, labDirty = true, geoDirty = true, rFull = true;
+    private long lastGlowFull;
+    /** Performance read-out (long-press the title): GL time per frame, frames per second, share of full repaints. */
+    static volatile float statMs, statFps, statFull;
     private float rx0 = 1e9f, ry0 = 1e9f, rx1 = -1e9f, ry1 = -1e9f;
     private float lastL = 0, lastTx = 0, pTx = 0, pTy = 0;
     private final float[] carU = new float[4];
@@ -449,7 +453,12 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                 GB0[i] += (GB[i] - GB0[i]) * f;
                 m = Math.max(m, Math.max(Math.abs(GA[i] - GA0[i]), Math.abs(GB[i] - GB0[i])));
             }
-            if (m > .002f) markFull();
+            if (m > .002f) {
+                if (now - lastGlowFull > 66) {   // the glow glide repaints everything: at most ~15 times a second
+                    lastGlowFull = now;
+                    markFull();
+                }
+            }
             else if (m > 0) {
                 GA0 = GA.clone();
                 GB0 = GB.clone();
@@ -525,7 +534,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
     }
 
     private float renderK() {
-        return Math.min(1.5f, dens);
+        return Math.min(1f, dens);   // the radio's chip: never more than 1 px per dp
     }
 
     // ---------------------------------------------------------------- hand-over to the GL thread
@@ -682,8 +691,22 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                         pending = null;
                     }
                     if (quit || f == null) break;
+                    long t0 = System.nanoTime();
                     render(f);
                     if (!EGL14.eglSwapBuffers(dpy, surf)) break;
+                    long t1 = System.nanoTime();
+                    stN++;
+                    stMs += (t1 - t0) / 1e6f;
+                    if (f.full) stFull++;
+                    if (t1 - stT0 > 1_000_000_000L) {
+                        float s = (t1 - stT0) / 1e9f;
+                        statMs = stMs / stN;
+                        statFps = stN / s;
+                        statFull = stFull / (float) stN;
+                        stN = stFull = 0;
+                        stMs = 0;
+                        stT0 = t1;
+                    }
                 }
             } catch (Throwable t) {
                 android.util.Log.w("ModernGlass", "glass", t);
@@ -783,6 +806,9 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         }
 
         private Prog pDown, pBlur, pComp, pLens, pGeo, pCopy, pWarp, pSilk;
+        private int stN, stFull;
+        private float stMs;
+        private long stT0 = System.nanoTime();
         private int sharp, labT, labT2;
         private Fbo half, hb, qa, qb, scn, geo, hW, qW;
         private String warpKey = "";

@@ -309,6 +309,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, WRAP, 1f);
         b2.leftMargin = dp(5);
         head.addView(brand2, b2);
+        head.setOnLongClickListener(v -> {   // long-press the title: performance read-out on / off
+            togglePerf();
+            return true;
+        });
 
         View.OnClickListener about = v -> showAbout();
         logo.setOnClickListener(about);
@@ -942,6 +946,35 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
     /** MODERN: the glass follows the zone colours (glow) and redraws its labels. */
     private String bgSig;
+    private TextView perf;
+    private final Runnable perfTick = new Runnable() {
+        @Override
+        public void run() {
+            if (perf == null || perf.getVisibility() != View.VISIBLE) return;
+            perf.setText(String.format(java.util.Locale.US, "GL %.1f ms  ·  %.0f fps  ·  full %.0f%%", ModernGlass.statMs, ModernGlass.statFps, ModernGlass.statFull * 100));
+            perf.postDelayed(this, 500);
+        }
+    };
+
+    private void togglePerf() {
+        if (perf == null) {
+            perf = new TextView(this);
+            perf.setTextColor(0xFFFFFFFF);
+            perf.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            perf.setTypeface(android.graphics.Typeface.MONOSPACE);
+            perf.setBackgroundColor(0xB0000000);
+            perf.setPadding(dp(10), dp(5), dp(10), dp(5));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = dp(4);
+            root.addView(perf, lp);
+            perf.setVisibility(View.GONE);
+        }
+        boolean on = perf.getVisibility() != View.VISIBLE;
+        perf.setVisibility(on ? View.VISIBLE : View.GONE);
+        perf.bringToFront();
+        if (on) perf.post(perfTick);
+    }
+
 
     private void glassMirror() {
         if (glassGl == null) return;
@@ -949,7 +982,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         StringBuilder sb = new StringBuilder().append(selected);
         for (Zone z : zones) sb.append('|').append(z.color).append(':').append(z.brightness);
         String sig = sb.toString();
-        if (bgSig != null && !sig.equals(bgSig) && Skin.modern) glassGl.wave();   // zone / colour / brightness changed: the silk breathes once
+        if (bgSig != null && !sig.equals(bgSig) && Skin.modern) glassGl.wave();   // (off: ModernGlass.WAVE)
         bgSig = sig;
         glassGl.poke();
     }
