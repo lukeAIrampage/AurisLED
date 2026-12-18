@@ -579,7 +579,7 @@ final class ZoneCards extends View {
             boolean on = i == onI;
             int zi = zoneOf(i), code = zi < 0 ? -1 : zones.get(zi).code;
             float cx = x + cw / 2f;
-            zoneIcon(c, cx, top + 20, ca * (on ? 1f : .78f), code != Zone.FEET, code != Zone.DASH, dash, feet);
+            zoneIcon(c, cx, top + 20, ca * (on ? 1f : .78f), code == Zone.DASH ? 0 : code == Zone.FEET ? 1 : 2, dash, feet);
             // the name under the icon (iOS-style tab); the selected one rises with its thumb
             mName.setTextAlign(Paint.Align.CENTER);
             mName.setColor(0xFFFFFFFF);
@@ -591,55 +591,103 @@ final class ZoneCards extends View {
     private final Paint iStroke = new Paint(Paint.ANTI_ALIAS_FLAG), iFill = new Paint(Paint.ANTI_ALIAS_FLAG), iGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.Path iPath = new android.graphics.Path();
 
-    /** A small top-down car with that zone's lights lit in its colour (as the big car on the left); the lens refracts it as it sweeps over. */
-    private void zoneIcon(Canvas c, float x, float y, float a, boolean litD, boolean litF, int dashCol, int feetCol) {
-        c.save();
-        c.scale(1.12f, 1.12f, x, y);
+    /** Bobas' Auris seat icon (no heating arrows), centre-line points in his 1328x1138 drawing + corner radius; light strip under it. */
+    private static final float SEAT_K = .03835f, SEAT_CX = 695, SEAT_CY = 540, SEAT_W = 38;
+    private static final float[][] SEAT = {{340, 556, 88}, {839, 574, 35}, {970, 197, 20}, {1050, 207, 15}, {921, 805, 30}, {501, 805, 25}};
+    private static final float[] SEAT_STRIP = {487, 936, 882};
+
+    /**
+     * Zone icons (drawn into the glass, so the lens refracts them): Deska = steering wheel (dash colour),
+     * Nogi = the Auris seat with its light strip (feet colour), Wszystkie = split ring (top = dash, bottom = feet).
+     */
+    private void zoneIcon(Canvas c, float x, float y, float a, int kind, int dashCol, int feetCol) {
         iStroke.setStyle(Paint.Style.STROKE);
-        iStroke.setStrokeWidth(1.3f);
-        iStroke.setColor(0xFFFFFFFF);
-        iStroke.setAlpha(Math.round(.72f * 255 * a));
-        c.drawRoundRect(x - 7.5f, y - 13, x + 7.5f, y + 13, 5.5f, 5.5f, iStroke);   // body
-        iPath.reset();
-        iPath.moveTo(x - 5.2f, y - 6.2f);
-        iPath.quadTo(x, y - 8.4f, x + 5.2f, y - 6.2f);
-        iStroke.setStrokeWidth(1f);
-        iStroke.setAlpha(Math.round(.45f * 255 * a));
-        c.drawPath(iPath, iStroke);                                                // windscreen
-        // dash + doors
-        for (int pass = 0; pass < 2; pass++) {
-            Paint p = pass == 0 ? iGlow : iFill;
-            setLit(p, litD, dashCol, a, pass == 0);
-            if (p.getAlpha() == 0) continue;
-            c.drawRoundRect(x - 4.8f, y - 5.4f, x + 4.8f, y - 3.2f, 1.1f, 1.1f, p);
-            c.drawRoundRect(x - 6.2f, y - 2.4f, x - 4.6f, y + 6f, .8f, .8f, p);
-            c.drawRoundRect(x + 4.6f, y - 2.4f, x + 6.2f, y + 6f, .8f, .8f, p);
+        iStroke.setStrokeCap(Paint.Cap.ROUND);
+        iStroke.setStrokeJoin(Paint.Join.ROUND);
+        if (kind == 0) {   // steering wheel
+            iPath.reset();
+            iPath.addCircle(x, y, 11, android.graphics.Path.Direction.CW);
+            glow(c, iPath, dashCol, 2.2f, a);
+            iPath.reset();
+            iPath.moveTo(x - 10.6f, y + 1.2f);
+            iPath.cubicTo(x - 6, y - .4f, x - 4.5f, y + .2f, x - 3.6f, y + 1.6f);
+            iPath.moveTo(x + 10.6f, y + 1.2f);
+            iPath.cubicTo(x + 6, y - .4f, x + 4.5f, y + .2f, x + 3.6f, y + 1.6f);
+            iPath.moveTo(x - 1.6f, y + 4.4f);
+            iPath.lineTo(x - 1.8f, y + 10.8f);
+            iPath.moveTo(x + 1.6f, y + 4.4f);
+            iPath.lineTo(x + 1.8f, y + 10.8f);
+            glow(c, iPath, dashCol, 2.4f, a);
+            iFill.setMaskFilter(null);
+            iFill.setColor(0xFF000000 | dashCol);
+            iFill.setAlpha(Math.round(255 * a));
+            c.drawCircle(x, y + 1.6f, 3.4f, iFill);
+        } else if (kind == 1) {   // the Auris seat + its light strip
+            iPath.reset();
+            int n = SEAT.length;
+            for (int i = 0; i < n; i++) {
+                float[] A = SEAT[(i + n - 1) % n], Q = SEAT[i], B = SEAT[(i + 1) % n];
+                float qx = mx(x, Q[0]), qy = my(y, Q[1]), r = Q[2] * SEAT_K;
+                float[] p1 = toward(qx, qy, mx(x, A[0]), my(y, A[1]), r), p2 = toward(qx, qy, mx(x, B[0]), my(y, B[1]), r);
+                if (i == 0) iPath.moveTo(p1[0], p1[1]);
+                else iPath.lineTo(p1[0], p1[1]);
+                iPath.quadTo(qx, qy, p2[0], p2[1]);
+            }
+            iPath.close();
+            iStroke.setMaskFilter(null);
+            iStroke.setStrokeWidth(SEAT_W * SEAT_K);
+            iStroke.setColor(0xFFFFFFFF);
+            iStroke.setAlpha(Math.round(.92f * 255 * a));
+            c.drawPath(iPath, iStroke);
+            iPath.reset();
+            iPath.moveTo(mx(x, SEAT_STRIP[0]), my(y, SEAT_STRIP[2]));
+            iPath.lineTo(mx(x, SEAT_STRIP[1]), my(y, SEAT_STRIP[2]));
+            glow(c, iPath, feetCol, SEAT_W * SEAT_K, a);
+        } else {   // both: split ring
+            android.graphics.RectF o = new android.graphics.RectF(x - 10.5f, y - 10.5f, x + 10.5f, y + 10.5f);
+            iPath.reset();
+            iPath.addArc(o, 189, 162);
+            glow(c, iPath, dashCol, 2.2f, a);
+            iPath.reset();
+            iPath.addArc(o, 9, 162);
+            glow(c, iPath, feetCol, 2.2f, a);
+            iFill.setMaskFilter(null);
+            iFill.setColor(0xFFFFFFFF);
+            iFill.setAlpha(Math.round(.85f * 255 * a));
+            c.drawCircle(x, y, 3, iFill);
         }
-        // feet
-        for (int pass = 0; pass < 2; pass++) {
-            Paint p = pass == 0 ? iGlow : iFill;
-            setLit(p, litF, feetCol, a, pass == 0);
-            if (p.getAlpha() == 0) continue;
-            for (float[] o : new float[][]{{-2.4f, -.6f}, {2.4f, -.6f}, {-2.4f, 5.2f}, {2.4f, 5.2f}})
-                c.drawOval(x + o[0] - 1.6f, y + o[1] - 1f, x + o[0] + 1.6f, y + o[1] + 1f, p);
-        }
-        c.restore();
     }
 
-    private void setLit(Paint p, boolean lit, int col, float a, boolean glow) {
-        if (glow) {
-            p.setMaskFilter(lit ? new android.graphics.BlurMaskFilter(5.6f, android.graphics.BlurMaskFilter.Blur.NORMAL) : null);
-            p.setColor(0xFF000000 | col);
-            p.setAlpha(lit ? Math.round(255 * a) : 0);
-            return;
-        }
-        if (lit) {
-            p.setColor(0xFF000000 | col);
-            p.setAlpha(Math.round(255 * a));
-        } else {
-            p.setColor(0xFFFFFFFF);
-            p.setAlpha(Math.round(.2f * 255 * a));
-        }
+    private static float mx(float x, float px) {
+        return x + (px - SEAT_CX) * SEAT_K;
+    }
+
+    private static float my(float y, float py) {
+        return y + (py - SEAT_CY) * SEAT_K;
+    }
+
+    private static float[] toward(float qx, float qy, float tx, float ty, float r) {
+        float dx = tx - qx, dy = ty - qy, l = (float) Math.hypot(dx, dy);
+        if (l < 1e-4f) return new float[]{qx, qy};
+        float rr = Math.min(r, l / 2);
+        return new float[]{qx + dx / l * rr, qy + dy / l * rr};
+    }
+
+    /** A coloured line with a soft glow of its own colour (as canvas shadowBlur 5 in the preview). */
+    private void glow(Canvas c, android.graphics.Path p, int col, float w, float a) {
+        iGlow.setStyle(Paint.Style.STROKE);
+        iGlow.setStrokeCap(Paint.Cap.ROUND);
+        iGlow.setStrokeJoin(Paint.Join.ROUND);
+        iGlow.setStrokeWidth(w);
+        iGlow.setMaskFilter(new android.graphics.BlurMaskFilter(5.6f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+        iGlow.setColor(0xFF000000 | col);
+        iGlow.setAlpha(Math.round(255 * a));
+        c.drawPath(p, iGlow);
+        iStroke.setMaskFilter(null);
+        iStroke.setStrokeWidth(w);
+        iStroke.setColor(0xFF000000 | col);
+        iStroke.setAlpha(Math.round(255 * a));
+        c.drawPath(p, iStroke);
     }
 
     private float downX;
