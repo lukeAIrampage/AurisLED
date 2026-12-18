@@ -511,10 +511,13 @@ final class ColorWheel extends View {
                 mDrag = false;
                 mx0 = e.getX();
                 my0 = e.getY();
-                if (white) {   // tap: the cursor and the colour glide there
+                if (white) {   // tap: the cursor and the colour glide there; double tap: dead centre, pure white
+                    long now = e.getEventTime();
+                    boolean dbl = now - mLast < 300;
+                    mLast = dbl ? 0 : now;
                     float[] q = clampDisc(dx, dy);
-                    final float tt = (q[1] + r) / (2 * r), tx = q[0] / r, ft = wT, fx = wX;
-                    tween(360, t -> {
+                    final float tt = dbl ? .5f : (q[1] + r) / (2 * r), tx = dbl ? 0 : q[0] / r, ft = wT, fx = wX;
+                    tween(dbl ? 420 : 360, t -> {
                         wT = ft + (tt - ft) * t;
                         wX = fx + (tx - fx) * t;
                         if (listener != null) listener.onColor(whiteAt(wT), t >= 1);
