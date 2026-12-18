@@ -579,6 +579,7 @@ final class ZoneCards extends View {
      * tinted = the same in zone colours, which the selection pill / lifted lens reveal (in the shader, progressively).
      */
     void drawLabels(Canvas c, float[] la, float barA, boolean tinted) {
+        tinted = false;   // icons stay white always (no zone colours in the bar)
         int n = count();
         if (n == 0) return;
         float W = getWidth() / d, H = getHeight() / d, cw = (W - 2 * M_PAD) / n;
