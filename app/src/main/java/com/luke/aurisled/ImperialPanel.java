@@ -116,6 +116,15 @@ final class ImperialPanel extends View {
     private static final float EZV = 1.156f, ESR = 195, EOX = 6, EOY = -9;   // clip size, screen radius, face centred
     private TextureView tv;
     private MediaPlayer emp;
+
+    /** Where the Emperor's video is (ms), or -1 when it is not playing: the LEDs breathe with it. */
+    int holoPosMs() {
+        try {
+            return emp != null && emp.isPlaying() ? emp.getCurrentPosition() : -1;
+        } catch (IllegalStateException e) {
+            return -1;
+        }
+    }
     private Bitmap empFrame, glassB;
     private boolean wheelOff, empPlaying;
     private long empT0, empReveal, empStopT, holoLast;

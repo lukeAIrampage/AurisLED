@@ -603,6 +603,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
                     root.postDelayed(doorsWhite, 650);
                 } else {
                     holoDash = holoDoors = false;   // back to the zones' own colour and level
+                    root.removeCallbacks(holoFlick);
+                    holoF = 1;
                     for (Zone z : zones) engine.setTarget(z);
                     ble.send("doors", Led.color(dashRgb(), Zone.DOORS));
                 }
@@ -697,9 +699,32 @@ public class MainActivity extends Activity implements BleLed.Listener {
     /** While the Emperor talks the LEDs are his: the dash (and then the doors) stay blue whatever the strip does; feet stay red. */
     private boolean holoDash, holoDoors;
 
+    /** The hologram's own brightness, frame by frame (18 fps, 0..255), measured from his video: the LEDs follow it, gently. */
+    private static final short[] HOLO_ENV = {0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,67,67,0,0,0,94,0,70,42,42,0,14,101,178,53,0,0,0,47,187,191,238,235,255,255,245,232,214,188,168,158,159,151,149,147,157,163,178,198,221,238,243,248,244,241,224,198,187,181,155,116,87,112,153,186,204,147,97,31,59,87,142,159,150,140,122,122,120,131,143,151,158,151,152,133,150,156,129,80,85,102,119,84,125,147,167,151,148,143,141,143,129,124,109,121,127,139,107,108,132,192,154,155,140,185,172,200,211,229,223,220,219,220,202,190,167,170,166,173,181,155,98,46,15,51,103,164,183,192,181,190,192,200,190,167,76,0,0,0,17,33,27,17,76,62,67,68,110,127,129,125,136,152,149,142,132,146,159,177,181,182,153,110,74,52,23,0,24,78,127,119,117,121,138,143,147,135,126,119,139,163,192,198,173,135,127,144,156,151,140,143,133,123,112,115,123,128,126,125,128,130,131,129,103,68,82,127,159,141,103,131,165,198,183,166,163,160,151,146,140,139,143,140,130,102,109,120,100,106,116,163,164,157,161,155,165,166,171,166,152,145,144,155,148,140,106,97,62,34,0,0,0,30,97,139,128,115,150,183,110,85,72,133,111,81,130,141,143,111,109,100,82,92,97,122,111,117,108,91,72,86,140,198,157,146,124,175,191,213,230,225,220,189,155,142,149,164,157,147,142,144,153,131,82,31,39,83,126,144,158,180,182,173,162,167,173,157,62,0,0,0,0,31,0,28,89,185,239,205,172,181,152,200,201,222,221,209,217,163,158,154,196,198,199,205,194,205,194,207,186,143,95,61,104,141,194,182,190,187,213,229,232,203,170,156,185,210,234,237,238,224,210,206,178,178,69,94,89,194,195,196,202,207,220,231,255,255,255,255,255,255,255,255,238,203,148,126,72,97,133,182,161,141,153,166,181,173,178,160,146,56,53,0,0,0,63,59,110,130,214,201,211,220,221,219,202,160,125,118,138,164,190,213,225,232,232,241,241,253,249,255,255,255,255,255,255,247,238,209,192,166,171,164,167,155,164,175,188,179,182,183,170,150,123,121,108,116,127,145,150,137,127,133,135,153,168,192,173,135,126,144,142,130,122,136,132,121,111,161,206,226,144,82,115,159,204,130,141,84,17,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0};
+    private float holoF = 1;   // 0.78 .. 1: the gentle flicker on top of the 60 %
+    private int lastDoors = -1;
+
     private int holoPercent(Zone z) {
-        return Math.max(1, Math.round(z.brightness * HOLO_LEVEL));
+        return Math.max(1, Math.round(z.brightness * HOLO_LEVEL * holoF));
     }
+
+    private final Runnable holoFlick = new Runnable() {
+        @Override
+        public void run() {
+            if (!holoDash) return;
+            int pos = imp != null ? imp.holoPosMs() : -1;
+            float f = 1;
+            if (pos >= 0) {
+                int i = Math.min(HOLO_ENV.length - 1, pos * 18 / 1000);
+                f = HOLO_ENV[i] == 0 ? .9f : .78f + .22f * HOLO_ENV[i] / 255f;   // never full dark, never more than the 60 %
+            }
+            if (Math.abs(f - holoF) > .005f) {
+                holoF = f;
+                target(Zone.byCode(zones, Zone.DASH));
+            }
+            root.postDelayed(this, 55);
+        }
+    };
 
     /** Send a zone's target, respecting the transmission. */
     private void target(Zone z) {
@@ -711,6 +736,10 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
     private final Runnable dashWhite = () -> {
         holoDash = true;
+        holoF = .9f;
+        lastDoors = -1;
+        root.removeCallbacks(holoFlick);
+        root.post(holoFlick);
         target(Zone.byCode(zones, Zone.DASH));
         target(Zone.byCode(zones, Zone.FEET));
     };
@@ -718,8 +747,11 @@ public class MainActivity extends Activity implements BleLed.Listener {
         holoDoors = true;
         Zone dash = Zone.byCode(zones, Zone.DASH);
         int k = engine.powered(Zone.DASH) ? holoPercent(dash) : 0;
-        int c = HOLO_LED;
-        ble.send("doors", Led.color(((c >> 16 & 255) * k / 100) << 16 | ((c >> 8 & 255) * k / 100) << 8 | (c & 255) * k / 100, Zone.DOORS));
+        int c = HOLO_LED, rgb = ((c >> 16 & 255) * k / 100) << 16 | ((c >> 8 & 255) * k / 100) << 8 | (c & 255) * k / 100;
+        if (rgb != lastDoors) {
+            lastDoors = rgb;
+            ble.send("doors", Led.color(rgb, Zone.DOORS));
+        }
     };
 
     /** Full screen: the radio's status bar and navigation buttons go away (swipe from the edge brings them back for a moment). */
