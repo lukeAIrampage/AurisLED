@@ -36,7 +36,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
 
     /** The preview's material constants (G). */
     static final float SOFT = 3.2f, THICK = 26, IOR = 1.5f, BEVEL = 18, FROST = .55f, BLUR = 2.4f, SAT = 1.6f, TINT = .16f, CA = .08f,
-            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.05f, LENS_THICK = 15, LENS_CA = .14f;
+            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.05f, LENS_THICK = 15, LENS_CA = .05f;
 
     /** Background picture under the glass (an image file, resized for the screen). Teal silk turned 180° = the default. */
     static final int BG_RES = R.drawable.mbg_teal_r1b;
