@@ -567,100 +567,77 @@ final class ZoneCards extends View {
         drawLabels(c, la, barA, false);
     }
 
-    /** tinted: every icon in its zone's colour (the copy the lifted lens shows). */
+    /**
+     * App Store tab bar layout: icon on top, small label under it, no dividers. This layer is all white;
+     * tinted = the same in zone colours, which the selection pill / lifted lens reveal (in the shader, progressively).
+     */
     void drawLabels(Canvas c, float[] la, float barA, boolean tinted) {
         int n = count();
         if (n == 0) return;
         float W = getWidth() / d, H = getHeight() / d, cw = (W - 2 * M_PAD) / n;
-        int onI = cardOf(selected);
-        mName.setTypeface(Fonts.inter(getContext(), 500, 13));
-        mName.setTextSize(12.5f);
-        mName.setLetterSpacing(-.004f);
-        mSmall.setTypeface(Fonts.inter(getContext(), 400, 13));
-        mSmall.setTextSize(13);
-        mSmall.setLetterSpacing(-.006f);
-        mRing.setStyle(Paint.Style.STROKE);
-        mRing.setStrokeWidth(1);
-        mRing.setColor(0x40FFFFFF);
-        float thumbA = Math.min(1f, la[n] / Math.max(.001f, barA));
-        int feet = Zone.byCode(zones, Zone.FEET).color, dash = Zone.byCode(zones, Zone.DASH).color;
-        Paint.FontMetrics fn = mName.getFontMetrics(), fs = mSmall.getFontMetrics();
+        mName.setTypeface(Fonts.inter(getContext(), 600, 11));
+        mName.setTextSize(10.5f);
+        mName.setLetterSpacing(.1f / 10.5f);
+        mName.setTextAlign(Paint.Align.CENTER);
+        int feet = 0xFF000000 | Zone.byCode(zones, Zone.FEET).color, dash = 0xFF000000 | Zone.byCode(zones, Zone.DASH).color;
+        int white = 0xEBFFFFFF;
         for (int i = 0; i < n; i++) {
             float x = M_PAD + i * cw, top = M_PAD, bot = H - M_PAD;
-            float ca = i < la.length ? la[i] : 1f;
-            if (ca <= .002f) continue;
-            if (!tinted && i != 0 && i != onI && i - 1 != onI) {   // dividers
-                mDiv.setColor(0x1AFFFFFF);
-                mDiv.setAlpha(Math.round(0x1A * ca));
-                c.drawRect(x - .5f, top + 16, x + .5f, bot - 16, mDiv);
-            }
-            boolean on = tinted || i == onI;
+            float a = i < la.length ? la[i] : 1f;
+            if (a <= .002f) continue;
             int zi = zoneOf(i), code = zi < 0 ? -1 : zones.get(zi).code;
-            float cx = x + cw / 2f, cy = (top + bot) / 2f;
-            float a = ca * (on && !tinted ? .75f + .25f * thumbA : 1f);
-            int white = 0xEBFFFFFF;
-            if (code == Zone.DASH) wheelIcon(c, cx, cy, on ? 0xFF000000 | dash : white, a);
-            else if (code == Zone.FEET) seatIcon(c, cx, cy, on ? 0xFF000000 | feet : white, a, 32);
-            else {   // both: one solid disc; selected = dash colour on top, feet below
+            float cx = x + cw / 2f, cy = (top + bot) / 2f - 7;
+            String name;
+            if (code == Zone.DASH) {
+                maskIcon(c, R.drawable.zone_wheel, cx, cy, tinted ? dash : white, a, 25);
+                name = zones.get(zi).name;
+            } else if (code == Zone.FEET) {
+                maskIcon(c, R.drawable.zone_seat, cx, cy, tinted ? feet : white, a, 28);
+                name = zones.get(zi).name;
+            } else {   // both: one solid disc; tinted = dash colour on top, feet below
+                name = "Wszystkie";
                 iFill.setMaskFilter(null);
-                iFill.setColor(on ? 0xFF000000 | dash : white);
+                iFill.setColor(tinted ? dash : white);
                 iFill.setAlpha(Math.round(Color.alpha(iFill.getColor()) * a));
-                c.drawCircle(cx, cy, 12, iFill);
-                if (on) {
+                c.drawCircle(cx, cy, 11, iFill);
+                if (tinted) {
                     c.save();
-                    c.clipRect(cx - 13, cy, cx + 13, cy + 13);
-                    iFill.setColor(0xFF000000 | feet);
+                    c.clipRect(cx - 12, cy, cx + 12, cy + 12);
+                    iFill.setColor(feet);
                     iFill.setAlpha(Math.round(255 * a));
-                    c.drawCircle(cx, cy, 12, iFill);
+                    c.drawCircle(cx, cy, 11, iFill);
                     c.restore();
                 }
             }
+            if (tinted && code != Zone.DASH && code != Zone.FEET) {
+                mName.setShader(new android.graphics.LinearGradient(cx - 26, 0, cx + 26, 0, dash, feet, android.graphics.Shader.TileMode.CLAMP));
+                mName.setColor(0xFFFFFFFF);
+            } else {
+                mName.setShader(null);
+                mName.setColor(tinted ? (code == Zone.DASH ? dash : feet) : white);
+            }
+            mName.setAlpha(Math.round(Color.alpha(mName.getColor()) * a));
+            c.drawText(name, cx, cy + 28, mName);
         }
+        mName.setShader(null);
+        mName.setTextAlign(Paint.Align.LEFT);
     }
 
-    private final Paint iStroke = new Paint(Paint.ANTI_ALIAS_FLAG), iFill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Path iPath = new android.graphics.Path();
+    private final Paint iFill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint seatP = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private android.graphics.Bitmap seatMask;
+    private final android.util.SparseArray<android.graphics.Bitmap> masks = new android.util.SparseArray<>();
 
-    /** Zone icons, solid (watchOS-style tab bar, no labels): white; the selected one takes its zone's colour. Deska = Auris steering wheel. */
-    private void wheelIcon(Canvas c, float x, float y, int col, float a) {
-        int al = Math.round(Color.alpha(col) * a);
-        iStroke.setStyle(Paint.Style.STROKE);
-        iStroke.setStrokeJoin(Paint.Join.ROUND);
-        iStroke.setMaskFilter(null);
-        iStroke.setColor(col);
-        iStroke.setAlpha(al);
-        iStroke.setStrokeWidth(3);
-        c.drawCircle(x, y, 12.5f, iStroke);   // rim
-        iFill.setMaskFilter(null);
-        iFill.setStyle(Paint.Style.FILL_AND_STROKE);
-        iFill.setStrokeJoin(Paint.Join.ROUND);
-        iFill.setStrokeWidth(1.6f);
-        iFill.setColor(col);
-        iFill.setAlpha(al);
-        poly(c, x, y, new float[]{-5.4f, -6.2f, 5.4f, -6.2f, 3.6f, 4.6f, -3.6f, 4.6f});           // hub (airbag), wider at the top
-        poly(c, x, y, new float[]{-5f, -1.4f, -12f, -.6f, -12f, 3.2f, -4.4f, 2.6f});               // side spokes
-        poly(c, x, y, new float[]{5f, -1.4f, 12f, -.6f, 12f, 3.2f, 4.4f, 2.6f});
-        poly(c, x, y, new float[]{-3.2f, 4f, 3.2f, 4f, 2.2f, 12f, -2.2f, 12f});                    // lower spoke
-        iFill.setStyle(Paint.Style.FILL);
-    }
-
-    private void poly(Canvas c, float x, float y, float[] p) {
-        iPath.reset();
-        iPath.moveTo(x + p[0], y + p[1]);
-        for (int i = 2; i < p.length; i += 2) iPath.lineTo(x + p[i], y + p[i + 1]);
-        iPath.close();
-        c.drawPath(iPath, iFill);
-    }
-
-    /** Nogi: Bobas' Auris seat (his drawing, as an alpha mask), tinted. */
-    private void seatIcon(Canvas c, float x, float y, int col, float a, float size) {
-        if (seatMask == null) seatMask = Skin.bitmap(getResources(), R.drawable.zone_seat);
-        if (seatMask == null) return;
+    /** Bobas' drawings (Auris wheel, Auris seat) as alpha masks, tinted. */
+    private void maskIcon(Canvas c, int res, float x, float y, int col, float a, float size) {
+        android.graphics.Bitmap m = masks.get(res);
+        if (m == null) {
+            m = Skin.bitmap(getResources(), res);
+            if (m == null) return;
+            masks.put(res, m);
+        }
         seatP.setColorFilter(new android.graphics.PorterDuffColorFilter(col | 0xFF000000, android.graphics.PorterDuff.Mode.SRC_IN));
         seatP.setAlpha(Math.round(Color.alpha(col) * a));
-        c.drawBitmap(seatMask, null, new android.graphics.RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), seatP);
+        c.drawBitmap(m, null, new android.graphics.RectF(x - size / 2, y - size / 2, x + size / 2, y + size / 2), seatP);
     }
 
     private float downX;

@@ -36,7 +36,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
 
     /** The preview's material constants (G). */
     static final float SOFT = 3.2f, THICK = 26, IOR = 1.5f, BEVEL = 18, FROST = .55f, BLUR = 2.4f, SAT = 1.6f, TINT = .16f, CA = .08f,
-            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.12f, LENS_THICK = 9, LENS_CA = .03f;
+            SPEC = 1.0f, SHADOW = .22f, MERGE = 6, TOUCH = .42f, LENS_MAG = 1.12f, LENS_THICK = 15, LENS_CA = .14f;
 
     /** Background picture under the glass (an image file, resized for the screen). Teal silk turned 180° = the default. */
     static final int BG_RES = R.drawable.mbg_teal_r1b;
@@ -329,7 +329,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                     if (SWELL[i] > 0) press[i].t = SWELL[i];
                     Tx = x;
                     Ty = y;
-                    touch.t = 1;
+                    touch.t = i == 0 ? 0 : 1;   // no touch light on the zone bar
                     if (i == 0) press0.t = .4f;
                     dirty = true;
                     watch(900);
@@ -916,6 +916,9 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
                     GLES20.glActiveTexture(GLES20.GL_TEXTURE2);
                     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, labT);
                     GLES20.glUniform1i(p.u("uLab"), 2);
+                    GLES20.glActiveTexture(GLES20.GL_TEXTURE4);
+                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, labT2);
+                    GLES20.glUniform1i(p.u("uLab2"), 4);
                     GLES20.glUniform2f(p.u("uRes"), PW, PH);
                     GLES20.glUniform1f(p.u("uDpr"), K);
                     GLES20.glUniform4f(p.u("uSel"), f.SEL[0], f.SEL[1], f.SEL[2], f.SEL[3]);
