@@ -557,9 +557,10 @@ final class ZoneCards extends View {
         int onI = cardOf(selected);
         mName.setTypeface(Fonts.inter(getContext(), 500, 16));
         mName.setTextSize(16);
-        mName.setLetterSpacing(-.012f);
+        mName.setLetterSpacing(-.02f);   // Apple's tracking for 16 px
         mSmall.setTypeface(Fonts.inter(getContext(), 400, 13));
         mSmall.setTextSize(13);
+        mSmall.setLetterSpacing(-.006f);
         mRing.setStyle(Paint.Style.STROKE);
         mRing.setStrokeWidth(1);
         mRing.setColor(0x40FFFFFF);

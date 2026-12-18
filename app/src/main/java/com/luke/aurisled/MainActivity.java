@@ -298,14 +298,14 @@ public class MainActivity extends Activity implements BleLed.Listener {
         brand.setTextColor(0xFFFFFFFF);
         brand.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
         brand.setTypeface(Fonts.inter(this, 600, 19));
-        brand.setLetterSpacing(-.015f);
+        brand.setLetterSpacing(-.024f);   // Apple's tracking for 19 px
         head.addView(brand, new LinearLayout.LayoutParams(WRAP, WRAP));
         TextView brand2 = new TextView(this);
         brand2.setText("LED");
         brand2.setTextColor(0x80FFFFFF);
         brand2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 19);
         brand2.setTypeface(Fonts.inter(this, 400, 19));
-        brand2.setLetterSpacing(-.015f);
+        brand2.setLetterSpacing(-.024f);
         LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, WRAP, 1f);
         b2.leftMargin = dp(5);
         head.addView(brand2, b2);
@@ -320,6 +320,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
         status.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         status.setTextColor(0x9EFFFFFF);
         status.setTypeface(Fonts.inter(this, 500, 13));
+        status.setLetterSpacing(-.006f);
         status.setGravity(Gravity.CENTER_VERTICAL);
         status.setIncludeFontPadding(false);
         status.setPadding(dp(10), dp(10), dp(10), dp(10)); // room for the dot's glow

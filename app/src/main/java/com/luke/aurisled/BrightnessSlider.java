@@ -306,7 +306,8 @@ final class BrightnessSlider extends View {
         // percent: Inter 600 18, top 16
         text.setTypeface(Fonts.inter(getContext(), 600, 18));
         text.setTextSize(18 * d);
-        text.setLetterSpacing(-.02f);
+        text.setLetterSpacing(-.025f);
+        text.setFontFeatureSettings("'tnum'");   // steady digits: the % doesn't wobble while it counts
         text.setColor(shown > 88 && light ? 0xFF0D1014 : 0xFFFFFFFF);
         text.setShadowLayer(5.2f * d, 0, d, 0x40000000);
         Paint.FontMetrics fm = text.getFontMetrics();
