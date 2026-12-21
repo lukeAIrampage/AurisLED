@@ -530,7 +530,30 @@ final class ZoneCards extends View {
         c.scale(d, d);
         drawLabels(c, la, 1f);
         c.restore();
+        // the colour comes in exactly where the pill covers the wheel / seat (and leaves as it slides off); the car stays white
+        if (th != null && pa > .001f) {
+            c.save();
+            pillPath.reset();
+            float r = (th[3] - th[1]) / 2;
+            pillR.set(th[0], th[1], th[2], th[3]);
+            pillPath.addRoundRect(pillR, r, r, android.graphics.Path.Direction.CW);
+            c.clipPath(pillPath);
+            c.scale(d, d);
+            float W = getWidth() / d, H = getHeight() / d, cwd = (W - 2 * M_PAD) / n;
+            for (int i = 0; i < n; i++) {
+                int zi = zoneOf(i);
+                if (zi < 0) continue;
+                Zone z = zones.get(zi);
+                float cx = M_PAD + i * cwd + cwd / 2f, cy = H / 2f - 7;
+                int col = 0xFF000000 | z.color;
+                if (z.code == Zone.DASH) maskIcon(c, R.drawable.zone_wheel, cx, cy, col, cardAlpha[i] * pa, 25);
+                else if (z.code == Zone.FEET) maskIcon(c, R.drawable.zone_seat, cx, cy, col, cardAlpha[i] * pa, 28);
+            }
+            c.restore();
+        }
     }
+
+    private final android.graphics.Path pillPath = new android.graphics.Path();
 
     /** The thumb in this view's pixels (left, top, right, bottom), or null outside MODERN. */
     float[] thumbRect() {
@@ -626,10 +649,10 @@ final class ZoneCards extends View {
             float cx = x + cw / 2f, cy = (top + bot) / 2f - 7;
             String name;
             if (code == Zone.DASH) {
-                maskIcon(c, R.drawable.zone_wheel, cx, cy, i == cardOf(selected) ? dash : white, a, 25);   // selected: in the zone's current colour
+                maskIcon(c, R.drawable.zone_wheel, cx, cy, white, a, 25);   // white; the pill reveals the zone's colour (drawPillAndIcons)
                 name = zones.get(zi).name;
             } else if (code == Zone.FEET) {
-                maskIcon(c, R.drawable.zone_seat, cx, cy, i == cardOf(selected) ? feet : white, a, 28);
+                maskIcon(c, R.drawable.zone_seat, cx, cy, white, a, 28);
                 name = zones.get(zi).name;
             } else {   // both: the whole car (traced from Bobas' photo, facing like the seat); tinted = dash colour on top, feet below
                 name = "Wszystkie";
