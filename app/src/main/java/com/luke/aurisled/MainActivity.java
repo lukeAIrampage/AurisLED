@@ -399,7 +399,8 @@ public class MainActivity extends Activity implements BleLed.Listener {
             glassGl.poke();
         });
         wheelBox.addView(wmode, new FrameLayout.LayoutParams(dp(84), dp(44), Gravity.TOP | Gravity.START));
-        boolean pw = prefs.getBoolean("pick_white", false);
+        prefs.edit().putBoolean("pick_white", false).apply();   // MODERN always starts on the colour wheel
+        boolean pw = false;
         wmode.setWhite(pw);
         wheel.initWhite(pw);
         wheelBox.setClipChildren(false);
