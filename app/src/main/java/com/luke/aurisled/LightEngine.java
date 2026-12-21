@@ -67,7 +67,9 @@ final class LightEngine {
         float th = hsv[0];
         if (hsv[1] < 0.02f) th = st.h;   // going to white: keep the hue, only saturation moves
         if (st.s < 0.02f) st.h = th;     // coming from white: hue change is invisible, jump it
-        float d = ((th - st.h + 540f) % 360f) - 180f; // shortest way round
+        st.h = ((st.h % 360f) + 360f) % 360f;   // keep the current hue in 0..360: during colour cycling it kept growing past 360, and
+        // from the second lap on the "shortest way" maths went negative and sent the LEDs the long way round (all colours flashing by)
+        float d = ((((th - st.h) % 360f) + 540f) % 360f) - 180f; // shortest way round
         st.th = st.h + d;
         st.ts = hsv[1];
         st.tv = hsv[2];
