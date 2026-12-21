@@ -526,9 +526,17 @@ final class ZoneCards extends View {
             la[i] = cardAlpha[i] * (.5f + .5f * Math.min(1, cov * 1.15f));
         }
         la[n] = pa;
+        pillDp = null;
+        if (th != null && pa > .001f) {
+            pillDpPath.reset();
+            float rr = (th[3] - th[1]) / 2 / d;
+            pillDpPath.addRoundRect(new RectF(th[0] / d, th[1] / d, th[2] / d, th[3] / d), rr, rr, android.graphics.Path.Direction.CW);
+            pillDp = pillDpPath;
+        }
         c.save();
         c.scale(d, d);
         drawLabels(c, la, 1f);
+        pillDp = null;
         c.restore();
         // the colour comes in exactly where the pill covers the wheel / seat (and leaves as it slides off); the car stays white
         if (th != null && pa > .001f) {
@@ -553,7 +561,16 @@ final class ZoneCards extends View {
         }
     }
 
-    private final android.graphics.Path pillPath = new android.graphics.Path();
+    private final android.graphics.Path pillPath = new android.graphics.Path(), pillDpPath = new android.graphics.Path();
+    private android.graphics.Path pillDp;   // the pill (dp), while drawPillAndIcons draws the white icons
+
+    /** save() + clip away the pill (callers restore()). */
+    private void clipOutPill(Canvas c) {
+        c.save();
+        if (pillDp == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 26) c.clipOutPath(pillDp);
+        else c.clipPath(pillDp, android.graphics.Region.Op.DIFFERENCE);
+    }
 
     /** The thumb in this view's pixels (left, top, right, bottom), or null outside MODERN. */
     float[] thumbRect() {
@@ -649,10 +666,14 @@ final class ZoneCards extends View {
             float cx = x + cw / 2f, cy = (top + bot) / 2f - 7;
             String name;
             if (code == Zone.DASH) {
-                maskIcon(c, R.drawable.zone_wheel, cx, cy, white, a, 25);   // white; the pill reveals the zone's colour (drawPillAndIcons)
+                clipOutPill(c);
+                maskIcon(c, R.drawable.zone_wheel, cx, cy, white, a, 25);   // white, never under the pill (there the coloured copy shows alone)
+                c.restore();
                 name = zones.get(zi).name;
             } else if (code == Zone.FEET) {
+                clipOutPill(c);
                 maskIcon(c, R.drawable.zone_seat, cx, cy, white, a, 28);
+                c.restore();
                 name = zones.get(zi).name;
             } else {   // both: the whole car (traced from Bobas' photo, facing like the seat); tinted = dash colour on top, feet below
                 name = "Wszystkie";
