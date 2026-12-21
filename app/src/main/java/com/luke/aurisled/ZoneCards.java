@@ -626,10 +626,10 @@ final class ZoneCards extends View {
             float cx = x + cw / 2f, cy = (top + bot) / 2f - 7;
             String name;
             if (code == Zone.DASH) {
-                maskIcon(c, R.drawable.zone_wheel, cx, cy, tinted ? dash : white, a, 25);
+                maskIcon(c, R.drawable.zone_wheel, cx, cy, i == cardOf(selected) ? dash : white, a, 25);   // selected: in the zone's current colour
                 name = zones.get(zi).name;
             } else if (code == Zone.FEET) {
-                maskIcon(c, R.drawable.zone_seat, cx, cy, tinted ? feet : white, a, 28);
+                maskIcon(c, R.drawable.zone_seat, cx, cy, i == cardOf(selected) ? feet : white, a, 28);
                 name = zones.get(zi).name;
             } else {   // both: the whole car (traced from Bobas' photo, facing like the seat); tinted = dash colour on top, feet below
                 name = "Wszystkie";

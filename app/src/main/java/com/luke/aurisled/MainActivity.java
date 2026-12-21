@@ -1031,6 +1031,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
 
 
     private void glassMirror() {
+        if (cards != null) cards.invalidate();   // the selected icon shows the zone's current colour
         if (glassGl == null) return;
         glassGl.glow(zones.get(0).color, zones.get(zones.size() - 1).color);
         StringBuilder sb = new StringBuilder().append(selected);
