@@ -187,16 +187,8 @@ final class ZoneCards extends View {
             drawCarbon(c);
             return;
         }
-        if (Skin.modern) {   // MODERN: the glass (bar, thumb, labels) is drawn by ModernGlass under this view
-            if (!Skin.glassOk) {
-                c.save();
-                c.scale(d, d);
-                float[] la = new float[count() + 1];
-                for (int i = 0; i < count(); i++) la[i] = cardAlpha[i];
-                la[count()] = thumbAlpha();
-                drawLabels(c, la, 1f);
-                c.restore();
-            }
+        if (Skin.modern) {   // MODERN: the bar is glass (ModernGlass, under this view); the pill and the icons are plain drawing on top
+            drawPillAndIcons(c);
             return;
         }
         float w = cardW(), gap = 8 * d, rad = 16 * d, lift = 2 * d;
@@ -482,7 +474,7 @@ final class ZoneCards extends View {
         thP = 0;
         rel = relNext;
         thVa = ValueAnimator.ofFloat(0f, 1f);
-        thVa.setDuration(Math.round(Math.min(760, 520 + dist * .6f)));
+        thVa.setDuration(Math.round(Math.min(420, 260 + dist * .3f)));   // plain pill: a quick, simple slide
         thVa.setInterpolator(new android.view.animation.LinearInterpolator());
         // the pill turns to glass, slides (stretched along the move, squeezed in height by its speed), turns flat again at its new place
         thVa.addUpdateListener(a -> {
@@ -499,8 +491,45 @@ final class ZoneCards extends View {
                 thSq = 0;
                 thAnim = false;
             }
+            invalidate();   // the pill is drawn here now (not in the glass)
         });
         thVa.start();
+    }
+
+    private final Paint pillF = new Paint(Paint.ANTI_ALIAS_FLAG), pillS = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF pillR = new RectF();
+
+    /** MODERN selection: a plain, clearly visible pill (no glass), then the icons - the one under the pill full white, the others dimmed. */
+    private void drawPillAndIcons(Canvas c) {
+        int n = count();
+        float pa = thumbAlpha();
+        float[] th = thumbRect();
+        if (th != null && pa > .001f) {
+            pillF.setStyle(Paint.Style.FILL);
+            pillF.setColor(0x2BFFFFFF);   // white 17 %
+            pillF.setAlpha(Math.round(0x2B * pa));
+            pillS.setStyle(Paint.Style.STROKE);
+            pillS.setStrokeWidth(d);
+            pillS.setColor(0x47FFFFFF);   // white 28 %
+            pillS.setAlpha(Math.round(0x47 * pa));
+            pillR.set(th[0], th[1], th[2], th[3]);
+            float r = (th[3] - th[1]) / 2;
+            c.drawRoundRect(pillR, r, r, pillF);
+            pillR.inset(d / 2, d / 2);
+            c.drawRoundRect(pillR, r - d / 2, r - d / 2, pillS);
+        }
+        float[] la = new float[n + 1];
+        float cw = mCardW();
+        for (int i = 0; i < n; i++) {
+            float x0 = mPad() + i * cw, cov = 0;
+            if (th != null && pa > .001f) cov = Math.max(0, Math.min(x0 + cw, th[2]) - Math.max(x0, th[0])) / cw;
+            la[i] = cardAlpha[i] * (.5f + .5f * Math.min(1, cov * 1.15f));
+        }
+        la[n] = pa;
+        c.save();
+        c.scale(d, d);
+        drawLabels(c, la, 1f);
+        c.restore();
     }
 
     /** The thumb in this view's pixels (left, top, right, bottom), or null outside MODERN. */
@@ -671,6 +700,7 @@ final class ZoneCards extends View {
                 float l = Math.max(lo, Math.min(hi - w, x - w / 2));
                 thL = l;
                 thR = l + w;
+                invalidate();
                 return true;
             }
             case MotionEvent.ACTION_UP:

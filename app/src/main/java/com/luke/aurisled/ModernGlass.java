@@ -262,7 +262,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             SEL[2] = (th[2] - th[0]) / 2f / dens;
             SEL[3] = (th[3] - th[1]) / 2f / dens;
             SEL[4] = Math.min(28, Math.min(SEL[2], SEL[3]));
-            SEL[5] = SEL[2] > 0 ? alphaOf(cards) * cards.thumbAlpha() * Q[2] : 0;
+            SEL[5] = 0;   // the zone pill is plain drawing in ZoneCards now: no glass droplet, no lens
         } else SEL[5] = 0;
         // the colour / white switch: the same droplet under the chosen button, gliding on a spring
         if (wmode != null && geo(wmode, g) && wmode.getWidth() > 0) {
@@ -284,13 +284,13 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
             press0.v = 0;
         }
         press0.t = cards != null && cards.thumbDrag() ? 1 : (held == 0 ? 1 : 0);
-        lift.x = lift.t = Math.min(1, Math.max(0, Math.max(bell, press0.x)));
+        lift.x = lift.t = 0;   // no lens
         lift.v = 0;
         // label fades count as changes
         int n = cards != null ? cards.cardCount() : 0;
         if (LA.length != n + 1) LA = new float[n + 1];
         float ca = cards != null ? alphaOf(cards) : 0;
-        for (int i = 0; i < n; i++) LA[i] = ca * cards.cardAlphaAt(i);
+        for (int i = 0; i < n; i++) LA[i] = 0;   // the icons are drawn by ZoneCards on top (not into the glass)
         LA[n] = SEL[5];
         {
             String a = key(SEL), b = key(SEL2);
@@ -432,7 +432,7 @@ final class ModernGlass extends TextureView implements TextureView.SurfaceTextur
         }
         boolean busyP = w2x.busy() || press0.busy();
         for (int i = 0; i < 6; i++) busyP |= press[i].busy();
-        boolean za = cards != null && (cards.thumbAnim() || cards.thumbDrag());
+        boolean za = false;   // the pill moving no longer touches the glass
         if (now < watchUntil || held == 0 || busyP || za || now - lastFull > 500) {
             lastFull = now;
             if (measure()) dirty = true;
