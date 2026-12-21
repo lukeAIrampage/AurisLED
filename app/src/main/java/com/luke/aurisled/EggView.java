@@ -264,9 +264,11 @@ final class EggView extends View {
         dash = RED;
         if (t >= LOCK0 && t < BOOM0) dash = mix(RED, PALE, (t - LOCK0) / 90f);
         else if (t >= BOOM0 && t < BOOM0 + 150) dash = mix(PALE, RED, (t - BOOM0) / 150f);
-        boolean shot = false;
-        for (int s0 : shots) if (t >= s0 && t - s0 < 220) shot = true;
-        doors = shot ? 0x00FF00 : -1;   // DESKA + DRZWI: the blaster's flash, pure green for 220 ms (the strips fade in; 110 ms never reached full green)
+        boolean shot = false, burst = t >= shots[0] && t < shots[shots.length - 1] + 167;
+        for (int s0 : shots) if (t >= s0 && t - s0 < 100) shot = true;
+        // DESKA + DRZWI: each shot green for 100 ms, then dark until the next (green -> dark -> green blinks clearly on the strips;
+        // green -> red ran together into one long green); after the last shot straight back to red
+        doors = burst ? (shot ? 0x00FF00 : 0x000000) : -1;
         host.onEggLeds(dash, feet, doors);
     }
 
