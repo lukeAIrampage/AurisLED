@@ -1438,7 +1438,9 @@ final class ImperialPanel extends View {
 
     // ------------------------------------------------------------------ touch
 
-    private static final int T_NONE = 0, T_GEAR = 1, T_SW = 2, T_FIRE = 3, T_BTN = 4, T_COL = 5, T_STRIP = 6, T_LOGO = 7;
+    private static final int T_NONE = 0, T_GEAR = 1, T_SW = 2, T_FIRE = 3, T_BTN = 4, T_COL = 5, T_STRIP = 6, T_LOGO = 7, T_LAMP = 8;
+    private int lampTaps;
+    private long lampLast;   // the easter egg: three quick taps on the blinking red status lamp
     private long tDownT;
     private int flipRot, btnRot;   // rotate the three recorded takes
     private float tX0, tY0d;
@@ -1457,12 +1459,9 @@ final class ImperialPanel extends View {
                 tDownT = SystemClock.uptimeMillis();
                 tX0 = x;
                 tY0d = y;
-                if (x >= 46 && x <= 122 && y >= 38 && y <= 102) {
-                    tKind = T_LOGO;
-                    h.removeCallbacks(eggHold);
-                    h.postDelayed(eggHold, 2000);   // hold the Empire emblem 2 s = the easter egg
-                }
-                else if (holoIn != 0 && holoOut == 0) holoOut = SystemClock.uptimeMillis();
+                if (x >= 46 && x <= 122 && y >= 38 && y <= 102) tKind = T_LOGO;   // tap: the hologram card
+                else if (Math.hypot(x - 277, y - 62) <= 40) tKind = T_LAMP;      // the red status lamp: 3 quick taps = the easter egg
+                if (tKind != T_LOGO && tKind != T_LAMP && holoIn != 0 && holoOut == 0) holoOut = SystemClock.uptimeMillis();
                 if (x >= 963 && x <= 1039 && y >= 24 && y <= 100) tKind = T_GEAR;
                 for (int i = 0; i < 2; i++)
                     if (x >= SW_X[i] && x <= SW_X[i] + SW_W && y >= SW_Y && y <= SW_Y + SW_H) {
@@ -1544,6 +1543,15 @@ final class ImperialPanel extends View {
                     else {
                         holoIn = now;
                         holoOut = 0;
+                    }
+                }
+                else if (tKind == T_LAMP && up && SystemClock.uptimeMillis() - tDownT < 400) {
+                    long now = SystemClock.uptimeMillis();
+                    lampTaps = now - lampLast < 650 ? lampTaps + 1 : 1;
+                    lampLast = now;
+                    if (lampTaps >= 3) {
+                        lampTaps = 0;
+                        eggNow();
                     }
                 }
                 else if (tKind == T_COL) {

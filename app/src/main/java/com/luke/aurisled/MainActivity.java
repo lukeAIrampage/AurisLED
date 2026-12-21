@@ -161,6 +161,7 @@ public class MainActivity extends Activity implements BleLed.Listener {
             z.color = prefs.getInt("c_" + z.code, 0xFFFFFF);
             z.brightness = prefs.getInt("b_" + z.code, 100);
         }
+        prefs.edit().putInt("bg", Backdrop.REGULAR).apply();   // the app always starts in MODERN (pick another skin in the settings)
         // IMPERIAL TIE always starts with every zone pure red at full brightness
         int bgStart = prefs.getInt("bg", 0);
         if (bgStart == Backdrop.IMPERIAL || bgStart == 1 || bgStart == 3) {
